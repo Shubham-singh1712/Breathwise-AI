@@ -1,4 +1,4 @@
-import { AQISeverity } from './types';
+import type { AQISeverity } from './types.ts';
 
 export const WHO_STANDARDS_24H = {
   pm25: 15,   // µg/m³
@@ -89,16 +89,23 @@ export function getSeverityDescription(severity: AQISeverity): string {
   switch (severity) {
     case 'Good':
       return 'Air quality is satisfactory and poses little or no health risk. Ideal conditions for outdoor ventilation and physical exercise.';
+    case 'Satisfactory':
+      return 'Air quality is acceptable. Unusually sensitive individuals may experience minor breathing discomfort.';
     case 'Moderate':
-      return 'Air quality is acceptable. Unusually sensitive individuals may experience mild respiratory symptoms during prolonged outdoor exertion.';
+      return 'Breathing discomfort to individuals with lung diseases (asthma) and heart conditions. Sensitive groups should reduce prolonged outdoor exertion.';
     case 'Unhealthy for Sensitive Groups':
       return 'Children, the elderly, and individuals with respiratory/cardiovascular disease should reduce prolonged outdoor exertion. General public is less likely to be affected.';
+    case 'Poor':
     case 'Unhealthy':
       return 'Everyone may begin to experience health effects. Members of sensitive groups may experience more serious health effects. Outdoor exercise should be moved indoors.';
+    case 'Very Poor':
     case 'Very Unhealthy':
-      return 'Health alert: risk of health effects is significantly increased for everyone. Avoid strenuous outdoor activity. Keep windows sealed and operate HEPA purifiers.';
+      return 'Health alert: risk of respiratory illness is significantly increased for everyone. Avoid strenuous outdoor activity. Keep windows sealed and operate HEPA purifiers.';
+    case 'Severe':
     case 'Hazardous':
       return 'Emergency conditions. The entire population is likely to be affected. Serious aggravation of heart or lung illness. Minimize all outdoor exposure, wear certified N95/FFP2 masks if transit is unavoidable.';
+    default:
+      return 'Variable air quality levels. Monitor real-time telemetry and protect sensitive individuals.';
   }
 }
 
@@ -168,3 +175,4 @@ export function evaluateInversionRisk(
     explanation: 'Active atmospheric ventilation. Brisk surface winds promote turbulent vertical mixing and natural pollutant dispersal.',
   };
 }
+

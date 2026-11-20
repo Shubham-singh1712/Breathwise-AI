@@ -90,3 +90,4 @@ export function StatusBanner({ dataSource, onSelectScenario, activeScenario }: S
     </aside>
   );
 }
+

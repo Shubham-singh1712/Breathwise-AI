@@ -31,3 +31,4 @@ server_err.log
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+

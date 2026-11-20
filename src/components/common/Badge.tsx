@@ -31,3 +31,4 @@ export function Badge({ children, variant = 'slate', size = 'sm', className = ''
     </span>
   );
 }
+

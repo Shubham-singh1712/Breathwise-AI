@@ -33,6 +33,7 @@ export const UserProfileSchema = z.object({
   ]),
   dailyOutdoorTimeHours: z.number().min(0, 'Hours must be 0 or more').max(24, 'Cannot exceed 24 hours'),
   outdoorActivityLevel: z.enum(['minimal', 'moderate', 'high_intensity']),
+  preferredAqiScale: z.enum(['in_cpcb', 'us_epa', 'eu_eaqi']).optional().default('in_cpcb'),
   householdContext: HouseholdContextSchema,
   personalPreferences: PersonalPreferencesSchema,
   lastUpdated: z.string().optional(),
@@ -59,3 +60,4 @@ export const AirQualityQuerySchema = z.object({
 export const LocationSearchQuerySchema = z.object({
   query: z.string().min(2, 'Query must be at least 2 characters').max(80),
 });
+

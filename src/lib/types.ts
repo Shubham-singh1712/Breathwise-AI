@@ -1,21 +1,29 @@
+import type { AQIScaleId, ClassificationResult } from './aqi-classification.ts';
+
 export type AQISeverity = 
   | 'Good'
+  | 'Satisfactory'
   | 'Moderate'
   | 'Unhealthy for Sensitive Groups'
+  | 'Poor'
   | 'Unhealthy'
+  | 'Very Poor'
   | 'Very Unhealthy'
+  | 'Severe'
   | 'Hazardous';
 
 export interface PollutantDetail {
   code: string;
   name: string;
-  value: number; // in µg/m³ (or ppm for CO)
+  value: number | null; // in µg/m³ (or mg/m³ for CO). null if missing/offline. Never 0 when missing!
   unit: string;
   whoStandard24h: number; // WHO recommended 24-hr limit
   epaStandard24h?: number;
+  cpcbStandard24h?: number;
   healthImpact: string;
   sources: string[];
-  status: 'safe' | 'elevated' | 'hazardous';
+  status: 'safe' | 'elevated' | 'hazardous' | 'unavailable';
+  subIndex?: number | null;
 }
 
 export interface WeatherData {
@@ -25,23 +33,54 @@ export interface WeatherData {
   windDirectionDegrees: number;
   windDirectionCompass: string;
   atmosphericPressureHpa: number;
-  boundaryLayerHeightMeters?: number;
+  precipitationMm?: number;
+  precipitationProbabilityPercent?: number;
+  weatherCode?: number;
+  weatherConditionLabel?: string;
   inversionRisk: 'Low' | 'Moderate' | 'High' | 'Severe';
   inversionExplanation: string;
+  weatherPollutionSeparationDisclaimer: string;
+}
+
+export interface HourlyForecastPoint {
+  timeIso: string;
+  timeDisplay: string;
+  usAqi?: number | null;
+  cpcbAqi?: number | null;
+  pm25?: number | null;
+  pm10?: number | null;
+  severityLabel: string;
+  isForecastSimulation: true;
 }
 
 export interface AirQualityData {
   locationName: string;
+  locality?: string;
+  region?: string;
   country: string;
   coordinates: {
     lat: number;
     lng: number;
   };
-  timestamp: string;
-  aqi: number; // US EPA AQI standard (0 - 500+)
+  observationTimestamp: string;
+  timestamp: string; // backwards compatibility
+  freshness: {
+    isStale: boolean;
+    minutesOld: number;
+    label: string;
+  };
+  // Active AQI configuration
+  activeScale: AQIScaleId;
+  aqi: number; // Active AQI value
   severity: AQISeverity;
   dominantPollutant: string;
   summary: string;
+  // Multi-scale classifications
+  scales: {
+    us_epa: ClassificationResult;
+    in_cpcb: ClassificationResult;
+    eu_eaqi?: ClassificationResult;
+  };
   pollutants: {
     pm25: PollutantDetail;
     pm10: PollutantDetail;
@@ -54,13 +93,16 @@ export interface AirQualityData {
   hourlyForecast: Array<{
     time: string;
     aqi: number;
-    pm25: number;
-    severity: AQISeverity;
+    pm25: number | null;
+    severity: string;
   }>;
+  forecastHourly?: HourlyForecastPoint[];
   dataSource: {
     type: 'live' | 'demonstration';
     provider: string;
     details: string;
+    cacheStatus?: 'fresh' | 'cached' | 'stale_fallback' | 'demonstration';
+    retrievalLatencyMs?: number;
   };
 }
 
@@ -77,6 +119,7 @@ export interface UserProfile {
   commuteMethod: CommuteMethod;
   dailyOutdoorTimeHours: number;
   outdoorActivityLevel: OutdoorActivityLevel;
+  preferredAqiScale?: AQIScaleId;
   householdContext: {
     hasInfantsOrChildren: boolean;
     hasElderlyMembers: boolean;
@@ -104,7 +147,7 @@ export interface DailyActionItem {
   exposureReductionPercent?: number;
   benefits: string[];
   limitations: string[];
-  applicableSeverity: AQISeverity[];
+  applicableSeverity: string[];
 }
 
 export interface IndoorVentilationWindow {
@@ -136,6 +179,7 @@ export interface AIChatMessage {
     aqi: number;
     dominantPollutant: string;
     profileContextApplied: string[];
+    aqiScaleUsed?: string;
   };
   suggestedFollowUps?: string[];
 }

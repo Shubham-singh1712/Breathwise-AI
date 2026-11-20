@@ -96,3 +96,4 @@ GEMINI_API_KEY=your_gemini_api_key_here
 - **Open-Meteo Global Air Quality API**: Free, open public telemetry service for PM2.5, PM10, NO2, O3, SO2, CO, and meteorological dispersion.
 - **Demonstration Mode**: Clearly tagged and selectable scenarios (Delhi Smog emergency AQI 382, Salt Lake Valley Inversion AQI 168, Zurich Clean Baseline AQI 28) for offline testing and emergency preparedness demonstrations.
 - **No Fabricated Readings**: Live and demonstration states are explicitly delineated in the top provenance banner.
+

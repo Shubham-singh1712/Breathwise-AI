@@ -1,10 +1,12 @@
-import { AirQualityData, DailyActionItem, IndoorAdviceItem, UserProfile } from './types';
+import type { AirQualityData, DailyActionItem, IndoorAdviceItem, UserProfile } from './types.ts';
+import { classifyByScale } from './aqi-classification.ts';
 
 export const DEFAULT_USER_PROFILE: UserProfile = {
-  locationName: 'Central Urban District',
+  locationName: 'Delhi NCR',
   commuteMethod: 'car_solo',
   dailyOutdoorTimeHours: 1.5,
   outdoorActivityLevel: 'moderate',
+  preferredAqiScale: 'in_cpcb',
   householdContext: {
     hasInfantsOrChildren: true,
     hasElderlyMembers: true,
@@ -27,11 +29,23 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
     locationName: 'Delhi NCR (Anand Vihar)',
     country: 'India',
     coordinates: { lat: 28.6469, lng: 77.3160 },
+    observationTimestamp: new Date().toISOString(),
     timestamp: new Date().toISOString(),
+    freshness: {
+      isStale: false,
+      minutesOld: 5,
+      label: 'Demonstration Calibration Scenario',
+    },
+    activeScale: 'in_cpcb',
     aqi: 382,
-    severity: 'Hazardous',
+    severity: 'Very Poor',
     dominantPollutant: 'PM2.5',
     summary: 'Severe winter smog emergency exacerbated by thermal inversion, low boundary layer (180m), and calm surface winds.',
+    scales: {
+      in_cpcb: classifyByScale('in_cpcb', 382, 'PM2.5'),
+      us_epa: classifyByScale('us_epa', 382, 'PM2.5'),
+      eu_eaqi: classifyByScale('eu_eaqi', 110, 'PM2.5'),
+    },
     pollutants: {
       pm25: {
         code: 'pm25',
@@ -40,9 +54,11 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         unit: 'µg/m³',
         whoStandard24h: 15,
         epaStandard24h: 35,
+        cpcbStandard24h: 60,
         healthImpact: 'Penetrates deep into alveolar air sacs and enters the bloodstream; triggers acute cardiovascular and respiratory crises.',
         sources: ['Vehicular exhaust', 'Biomass burning', 'Thermal power emissions', 'Secondary aerosol formation'],
         status: 'hazardous',
+        subIndex: 382,
       },
       pm10: {
         code: 'pm10',
@@ -51,9 +67,11 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         unit: 'µg/m³',
         whoStandard24h: 45,
         epaStandard24h: 150,
+        cpcbStandard24h: 100,
         healthImpact: 'Causes upper respiratory tract irritation, chronic cough, and severe eye burning.',
         sources: ['Road dust resuspension', 'Construction debris', 'Mechanical abrasion'],
         status: 'hazardous',
+        subIndex: 440,
       },
       no2: {
         code: 'no2',
@@ -61,9 +79,11 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         value: 86.4,
         unit: 'µg/m³',
         whoStandard24h: 25,
+        cpcbStandard24h: 80,
         healthImpact: 'Inflames airways, worsens childhood asthma, and forms harmful secondary nitrates.',
         sources: ['Diesel trucks', 'Heavy stop-and-go traffic', 'Combustion furnaces'],
         status: 'elevated',
+        subIndex: 106,
       },
       o3: {
         code: 'o3',
@@ -71,9 +91,11 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         value: 38.1,
         unit: 'µg/m³',
         whoStandard24h: 100,
+        cpcbStandard24h: 100,
         healthImpact: 'Suppressed during dense winter haze due to lack of solar UV radiation and NO scavenging.',
         sources: ['Photochemical smog reactions during clear sunny hours'],
         status: 'safe',
+        subIndex: 38,
       },
       so2: {
         code: 'so2',
@@ -81,9 +103,11 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         value: 29.5,
         unit: 'µg/m³',
         whoStandard24h: 40,
+        cpcbStandard24h: 80,
         healthImpact: 'Bronchoconstriction in asthmatics and mucosal irritation.',
         sources: ['Industrial coal burning', 'Diesel fuel impurities'],
         status: 'safe',
+        subIndex: 37,
       },
       co: {
         code: 'co',
@@ -91,9 +115,11 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         value: 2.8,
         unit: 'mg/m³',
         whoStandard24h: 4.0,
+        cpcbStandard24h: 2.0,
         healthImpact: 'Reduces oxygen delivery to body organs and heart muscle.',
         sources: ['Incomplete combustion from idling traffic and biomass heaters'],
         status: 'safe',
+        subIndex: 109,
       },
     },
     weather: {
@@ -103,22 +129,27 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
       windDirectionDegrees: 310,
       windDirectionCompass: 'NW',
       atmosphericPressureHpa: 1018,
-      boundaryLayerHeightMeters: 180,
+      precipitationMm: 0,
+      precipitationProbabilityPercent: 5,
+      weatherCode: 45,
+      weatherConditionLabel: 'Fog / Low Stratus',
       inversionRisk: 'Severe',
       inversionExplanation: 'Classic shallow nocturnal boundary layer trapped beneath a warm inversion lid; zero vertical venting.',
+      weatherPollutionSeparationDisclaimer: 'Notice: Stagnant fog Traps particulates, but clear weather does not mean clean air.',
     },
     hourlyForecast: [
-      { time: '06:00', aqi: 412, pm25: 375, severity: 'Hazardous' },
-      { time: '09:00', aqi: 395, pm25: 350, severity: 'Hazardous' },
-      { time: '12:00', aqi: 340, pm25: 290, severity: 'Hazardous' },
-      { time: '15:00', aqi: 310, pm25: 260, severity: 'Hazardous' },
-      { time: '18:00', aqi: 365, pm25: 315, severity: 'Hazardous' },
-      { time: '21:00', aqi: 420, pm25: 390, severity: 'Hazardous' },
+      { time: '06:00', aqi: 412, pm25: 375, severity: 'Severe' },
+      { time: '09:00', aqi: 395, pm25: 350, severity: 'Very Poor' },
+      { time: '12:00', aqi: 340, pm25: 290, severity: 'Very Poor' },
+      { time: '15:00', aqi: 310, pm25: 260, severity: 'Very Poor' },
+      { time: '18:00', aqi: 365, pm25: 315, severity: 'Very Poor' },
+      { time: '21:00', aqi: 420, pm25: 390, severity: 'Severe' },
     ],
     dataSource: {
       type: 'demonstration',
       provider: 'Atmospheric Dispersion Simulation (Demonstration Archive)',
       details: 'Calibrated urban winter smog scenario used for emergency mitigation planning.',
+      cacheStatus: 'demonstration',
     },
   },
 
@@ -126,11 +157,23 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
     locationName: 'Salt Lake Valley (Sugarhouse)',
     country: 'United States',
     coordinates: { lat: 40.7236, lng: -111.8596 },
+    observationTimestamp: new Date().toISOString(),
     timestamp: new Date().toISOString(),
+    freshness: {
+      isStale: false,
+      minutesOld: 12,
+      label: 'Demonstration Calibration Scenario',
+    },
+    activeScale: 'us_epa',
     aqi: 168,
     severity: 'Unhealthy',
     dominantPollutant: 'PM2.5',
     summary: 'Multi-day cold-pool valley inversion trapping vehicle exhaust and home heating emissions against mountain topography.',
+    scales: {
+      us_epa: classifyByScale('us_epa', 168, 'PM2.5'),
+      in_cpcb: classifyByScale('in_cpcb', 168, 'PM2.5'),
+      eu_eaqi: classifyByScale('eu_eaqi', 72, 'PM2.5'),
+    },
     pollutants: {
       pm25: {
         code: 'pm25',
@@ -142,6 +185,7 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         healthImpact: 'Aggravates asthma and creates throat irritation and reduced lung capacity for outdoor runners.',
         sources: ['Commuter highway emissions', 'Residential wood burning', 'Commercial boilers'],
         status: 'elevated',
+        subIndex: 168,
       },
       pm10: {
         code: 'pm10',
@@ -153,6 +197,7 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         healthImpact: 'Irritates eyes and mucous membranes in sensitive groups.',
         sources: ['Road salt and dried mud dust', 'Industrial handling'],
         status: 'elevated',
+        subIndex: 101,
       },
       no2: {
         code: 'no2',
@@ -163,6 +208,7 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         healthImpact: 'Contributes to secondary ammonium nitrate particle formation in the cold bowl.',
         sources: ['Freeway traffic corridors', 'Industrial furnaces'],
         status: 'elevated',
+        subIndex: 52,
       },
       o3: {
         code: 'o3',
@@ -173,6 +219,7 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         healthImpact: 'Low winter levels.',
         sources: ['Photochemical precursors'],
         status: 'safe',
+        subIndex: 22,
       },
       so2: {
         code: 'so2',
@@ -183,6 +230,7 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         healthImpact: 'Within safety thresholds.',
         sources: ['Refinery operations'],
         status: 'safe',
+        subIndex: 11,
       },
       co: {
         code: 'co',
@@ -193,6 +241,7 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         healthImpact: 'Below action threshold.',
         sources: ['Cold-start vehicle idling'],
         status: 'safe',
+        subIndex: 65,
       },
     },
     weather: {
@@ -202,9 +251,13 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
       windDirectionDegrees: 180,
       windDirectionCompass: 'S',
       atmosphericPressureHpa: 1025,
-      boundaryLayerHeightMeters: 320,
+      precipitationMm: 0,
+      precipitationProbabilityPercent: 10,
+      weatherCode: 1,
+      weatherConditionLabel: 'Mainly Clear',
       inversionRisk: 'Severe',
       inversionExplanation: 'Persistent high-pressure ridge creates a valley cold pool. Dense cold air is capped by warmer mountain air, preventing vertical dispersion.',
+      weatherPollutionSeparationDisclaimer: 'Notice: Cold pool inversion trap.',
     },
     hourlyForecast: [
       { time: '06:00', aqi: 175, pm25: 102, severity: 'Unhealthy' },
@@ -218,6 +271,7 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
       type: 'demonstration',
       provider: 'Valley Air Modeling Group (Demonstration Archive)',
       details: 'Demonstration scenario for topographically trapped urban particulate pollution.',
+      cacheStatus: 'demonstration',
     },
   },
 
@@ -225,11 +279,23 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
     locationName: 'Zurich (Kaserne Baseline)',
     country: 'Switzerland',
     coordinates: { lat: 47.3769, lng: 8.5417 },
+    observationTimestamp: new Date().toISOString(),
     timestamp: new Date().toISOString(),
+    freshness: {
+      isStale: false,
+      minutesOld: 20,
+      label: 'Demonstration Calibration Scenario',
+    },
+    activeScale: 'eu_eaqi',
     aqi: 28,
     severity: 'Good',
     dominantPollutant: 'PM2.5',
     summary: 'Clean winter conditions with steady Alpine breeze and extensive electrified transit keeping emissions low.',
+    scales: {
+      eu_eaqi: classifyByScale('eu_eaqi', 28, 'PM2.5'),
+      us_epa: classifyByScale('us_epa', 28, 'PM2.5'),
+      in_cpcb: classifyByScale('in_cpcb', 28, 'PM2.5'),
+    },
     pollutants: {
       pm25: {
         code: 'pm25',
@@ -241,6 +307,7 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         healthImpact: 'Air quality meets strict health criteria. Safe for all outdoor activities.',
         sources: ['Background regional transport'],
         status: 'safe',
+        subIndex: 12,
       },
       pm10: {
         code: 'pm10',
@@ -252,6 +319,7 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         healthImpact: 'Negligible health risk.',
         sources: ['Road tire wear'],
         status: 'safe',
+        subIndex: 11,
       },
       no2: {
         code: 'no2',
@@ -262,6 +330,7 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         healthImpact: 'Below recommended guideline limits.',
         sources: ['Electrified and low-emission fleet'],
         status: 'safe',
+        subIndex: 18,
       },
       o3: {
         code: 'o3',
@@ -272,6 +341,7 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         healthImpact: 'Normal clean baseline.',
         sources: ['Natural background tropospheric ozone'],
         status: 'safe',
+        subIndex: 35,
       },
       so2: {
         code: 'so2',
@@ -282,6 +352,7 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         healthImpact: 'Minimal.',
         sources: ['Regional background'],
         status: 'safe',
+        subIndex: 4,
       },
       co: {
         code: 'co',
@@ -292,6 +363,7 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
         healthImpact: 'Well within clean air standards.',
         sources: ['Trace combustion'],
         status: 'safe',
+        subIndex: 15,
       },
     },
     weather: {
@@ -301,9 +373,13 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
       windDirectionDegrees: 240,
       windDirectionCompass: 'WSW',
       atmosphericPressureHpa: 1012,
-      boundaryLayerHeightMeters: 850,
+      precipitationMm: 0,
+      precipitationProbabilityPercent: 15,
+      weatherCode: 2,
+      weatherConditionLabel: 'Partly Cloudy',
       inversionRisk: 'Low',
       inversionExplanation: 'Brisk wind circulation prevents thermal stratification and flushes valley basins.',
+      weatherPollutionSeparationDisclaimer: 'Notice: Clean baseline conditions.',
     },
     hourlyForecast: [
       { time: '06:00', aqi: 24, pm25: 5.5, severity: 'Good' },
@@ -317,6 +393,7 @@ export const DEMO_CITIES: Record<string, AirQualityData> = {
       type: 'demonstration',
       provider: 'Alpine Air Quality Reference (Demonstration Baseline)',
       details: 'Demonstration reference dataset representing optimal winter air metrics.',
+      cacheStatus: 'demonstration',
     },
   },
 };
@@ -339,7 +416,7 @@ export const STANDARD_DAILY_ACTIONS: DailyActionItem[] = [
       'Requires employer flexibility and suitable home office setup',
       'Effective only if indoor living spaces maintain filtered, clean air',
     ],
-    applicableSeverity: ['Unhealthy', 'Very Unhealthy', 'Hazardous'],
+    applicableSeverity: ['Unhealthy', 'Poor', 'Very Poor', 'Very Unhealthy', 'Severe', 'Hazardous'],
   },
   {
     id: 'action-switch-transit',
@@ -358,7 +435,7 @@ export const STANDARD_DAILY_ACTIONS: DailyActionItem[] = [
       'Station platforms may have coarse mechanical rail brake dust; respirator is advised',
       'First-mile and last-mile segments still require outdoor transit',
     ],
-    applicableSeverity: ['Moderate', 'Unhealthy for Sensitive Groups', 'Unhealthy', 'Very Unhealthy', 'Hazardous'],
+    applicableSeverity: ['Satisfactory', 'Moderate', 'Unhealthy for Sensitive Groups', 'Poor', 'Unhealthy', 'Very Poor', 'Very Unhealthy', 'Severe', 'Hazardous'],
   },
   {
     id: 'action-shift-exercise',
@@ -375,7 +452,7 @@ export const STANDARD_DAILY_ACTIONS: DailyActionItem[] = [
       'Requires indoor training alternatives (resistance training, yoga, indoor cycling)',
       'Indoor air must have low PM2.5; avoid exercising near kitchens while cooking',
     ],
-    applicableSeverity: ['Unhealthy for Sensitive Groups', 'Unhealthy', 'Very Unhealthy', 'Hazardous'],
+    applicableSeverity: ['Unhealthy for Sensitive Groups', 'Poor', 'Unhealthy', 'Very Poor', 'Very Unhealthy', 'Severe', 'Hazardous'],
   },
   {
     id: 'action-n95-protocol',
@@ -392,7 +469,7 @@ export const STANDARD_DAILY_ACTIONS: DailyActionItem[] = [
       'A tight seal across the nasal bridge and jaw is strictly required; facial hair compromises efficiency',
       'Increases breathing resistance; individuals with severe COPD should consult a physician',
     ],
-    applicableSeverity: ['Unhealthy for Sensitive Groups', 'Unhealthy', 'Very Unhealthy', 'Hazardous'],
+    applicableSeverity: ['Unhealthy for Sensitive Groups', 'Poor', 'Unhealthy', 'Very Poor', 'Very Unhealthy', 'Severe', 'Hazardous'],
   },
   {
     id: 'action-stop-biomass',
@@ -409,7 +486,7 @@ export const STANDARD_DAILY_ACTIONS: DailyActionItem[] = [
     limitations: [
       'Requires alternative electric heating sources or neighborhood compliance enforcement',
     ],
-    applicableSeverity: ['Good', 'Moderate', 'Unhealthy for Sensitive Groups', 'Unhealthy', 'Very Unhealthy', 'Hazardous'],
+    applicableSeverity: ['Good', 'Satisfactory', 'Moderate', 'Unhealthy for Sensitive Groups', 'Poor', 'Unhealthy', 'Very Poor', 'Very Unhealthy', 'Severe', 'Hazardous'],
   },
   {
     id: 'action-trip-chaining',
@@ -426,7 +503,7 @@ export const STANDARD_DAILY_ACTIONS: DailyActionItem[] = [
     limitations: [
       'Requires advance planning and calendar coordination',
     ],
-    applicableSeverity: ['Moderate', 'Unhealthy for Sensitive Groups', 'Unhealthy'],
+    applicableSeverity: ['Satisfactory', 'Moderate', 'Unhealthy for Sensitive Groups', 'Poor', 'Unhealthy'],
   },
 ];
 

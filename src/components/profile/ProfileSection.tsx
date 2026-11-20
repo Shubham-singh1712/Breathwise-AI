@@ -190,6 +190,25 @@ export function ProfileSection() {
                 <p className="text-xs text-rose-500 mt-1">{errors.locationName}</p>
               )}
             </div>
+
+            <div>
+              <label htmlFor="aqi-scale-select" className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                Default AQI Standard Scale
+              </label>
+              <select
+                id="aqi-scale-select"
+                value={formData.preferredAqiScale || 'in_cpcb'}
+                onChange={(e) => setFormData({ ...formData, preferredAqiScale: e.target.value as any })}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="in_cpcb">🇮🇳 Indian CPCB NAQI (Good, Satisfactory, Moderate, Poor, Very Poor, Severe)</option>
+                <option value="us_epa">🇺🇸 US EPA AQI (Good, Moderate, USG, Unhealthy, Very Unhealthy, Hazardous)</option>
+                <option value="eu_eaqi">🇪🇺 European Air Quality Index (Very Good to Extremely Poor)</option>
+              </select>
+              <p className="text-[11px] text-zinc-500 mt-1">
+                Selects default index calculation methodology and category alert thresholds.
+              </p>
+            </div>
           </div>
         </div>
 
@@ -371,3 +390,4 @@ export function ProfileSection() {
     </div>
   );
 }
+

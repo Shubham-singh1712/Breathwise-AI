@@ -115,8 +115,15 @@ function generateDeterministicExpertResponse(
   const commute = profile?.commuteMethod ?? 'car_solo';
   const inversionRisk = airQuality?.weather?.inversionRisk ?? 'Moderate';
 
+  const scaleName =
+    airQuality?.activeScale === 'in_cpcb'
+      ? 'Indian CPCB NAQI'
+      : airQuality?.activeScale === 'eu_eaqi'
+      ? 'European AQI'
+      : 'US EPA AQI';
+
   const reasoningSteps: string[] = [
-    `Context Check: Assessed current atmospheric conditions in ${location}: AQI ${aqi} (${severity}) dominated by ${dominantPollutant}.`,
+    `Context Check: Assessed current atmospheric conditions in ${location}: ${scaleName} ${aqi} (${severity}) dominated by ${dominantPollutant}.`,
     `Inversion Metric: Evaluated boundary layer dispersion risk (${inversionRisk} risk; ${airQuality?.weather?.windSpeedKmh ?? 'calm'} km/h wind).`,
   ];
 
@@ -229,3 +236,4 @@ function generateDeterministicExpertResponse(
     suggestedFollowUps: followUps,
   };
 }
+

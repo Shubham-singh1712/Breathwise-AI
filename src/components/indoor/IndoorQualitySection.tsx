@@ -286,3 +286,4 @@ export function IndoorQualitySection({ airQuality, onAskAIWithPrompt }: IndoorQu
     </div>
   );
 }
+

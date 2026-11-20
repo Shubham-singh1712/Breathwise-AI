@@ -12,24 +12,45 @@ import { ActionPlanSection } from '@/components/action-plan/ActionPlanSection';
 import { IndoorQualitySection } from '@/components/indoor/IndoorQualitySection';
 import { LocationSearchResult } from '@/lib/services/geocodingService';
 import { BrandLogo } from '@/components/BrandLogo';
-import { ShieldCheck, Heart, Leaf, ExternalLink } from 'lucide-react';
+import { AQIScaleId } from '@/lib/aqi-classification';
+import { useProfile } from '@/components/profile/ProfileContext';
 
 export default function HomePage() {
+  const { profile } = useProfile();
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [activeScale, setActiveScale] = useState<AQIScaleId>('in_cpcb');
   const [airQuality, setAirQuality] = useState<AirQualityData>(DEMO_CITIES['delhi-winter-smog']);
   const [activeScenario, setActiveScenario] = useState<string>('delhi-winter-smog');
   const [isLoading, setIsLoading] = useState(false);
   const [assistantPrompt, setAssistantPrompt] = useState<string | undefined>(undefined);
 
+  // Sync profile preferred scale if available
+  useEffect(() => {
+    if (profile?.preferredAqiScale) {
+      setActiveScale(profile.preferredAqiScale);
+    }
+  }, [profile?.preferredAqiScale]);
+
   // Load telemetry data from API
-  const loadTelemetry = async (params: { lat?: number; lng?: number; city?: string; demoKey?: string }) => {
+  const loadTelemetry = async (params: {
+    lat?: number;
+    lng?: number;
+    city?: string;
+    demoKey?: string;
+    scale?: AQIScaleId;
+    forceRefresh?: boolean;
+  }) => {
     setIsLoading(true);
+    const chosenScale = params.scale || activeScale;
+
     try {
       const queryParams = new URLSearchParams();
       if (params.lat !== undefined) queryParams.set('lat', String(params.lat));
       if (params.lng !== undefined) queryParams.set('lng', String(params.lng));
       if (params.city) queryParams.set('city', params.city);
       if (params.demoKey) queryParams.set('demoKey', params.demoKey);
+      queryParams.set('scale', chosenScale);
+      if (params.forceRefresh) queryParams.set('refresh', 'true');
 
       const res = await fetch(`/api/air-quality?${queryParams.toString()}`);
       if (res.ok) {
@@ -59,7 +80,8 @@ export default function HomePage() {
       loadTelemetry({
         lat: airQuality.coordinates.lat || 28.6139,
         lng: airQuality.coordinates.lng || 77.2090,
-        city: airQuality.locationName.replace(' (Demo Calibration)', ''),
+        city: airQuality.locationName.replace(' (Demonstration Calibration)', ''),
+        forceRefresh: true,
       });
     } else {
       loadTelemetry({ demoKey: scenarioKey });
@@ -72,7 +94,23 @@ export default function HomePage() {
       lat: loc.lat,
       lng: loc.lng,
       city: `${loc.name}, ${loc.country}`,
+      forceRefresh: true,
     });
+  };
+
+  const handleScaleChange = (newScale: AQIScaleId) => {
+    setActiveScale(newScale);
+    if (activeScenario !== 'live') {
+      // Re-classify current scenario under requested scale
+      loadTelemetry({ demoKey: activeScenario, scale: newScale });
+    } else {
+      loadTelemetry({
+        lat: airQuality.coordinates.lat,
+        lng: airQuality.coordinates.lng,
+        city: airQuality.locationName,
+        scale: newScale,
+      });
+    }
   };
 
   const handleAskAIWithPrompt = (question: string) => {
@@ -106,6 +144,8 @@ export default function HomePage() {
           <DashboardSection
             airQuality={airQuality}
             isLoading={isLoading}
+            activeScale={activeScale}
+            onScaleChange={handleScaleChange}
             onRefresh={() => {
               if (activeScenario === 'live') {
                 handleSelectScenario('live');
@@ -149,15 +189,15 @@ export default function HomePage() {
           <div className="flex items-center gap-2">
             <BrandLogo size="sm" showSubtitle={false} />
             <span className="text-zinc-400">|</span>
-            <span>PromptWars Challenge 6: Urban Air Quality Assistant</span>
+            <span>AeroShield • Real-Time Environmental Telemetry</span>
           </div>
 
           <div className="flex items-center gap-4 text-[11px]">
-            <span>WHO AQG 2021 & US EPA Calibrated</span>
+            <span>Indian CPCB NAQI & WHO AQG 2021 Support</span>
             <span>•</span>
-            <span>Open-Meteo Telemetry</span>
+            <span>Open-Meteo Integration</span>
             <span>•</span>
-            <span>Privacy Preserved Locally</span>
+            <span>Zero Data Fabrication</span>
           </div>
         </div>
       </footer>

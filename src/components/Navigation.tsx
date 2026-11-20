@@ -11,9 +11,13 @@ import {
   MapPin, 
   Search, 
   X,
-  Compass
+  Compass,
+  Crosshair,
+  AlertCircle,
+  Loader2
 } from 'lucide-react';
 import { PRESET_URBAN_LOCATIONS, LocationSearchResult } from '@/lib/services/geocodingService';
+import { useProfile } from './profile/ProfileContext';
 
 export type ActiveTab = 'dashboard' | 'profile' | 'assistant' | 'action-plan' | 'indoor';
 
@@ -30,10 +34,13 @@ export function Navigation({
   currentLocationName,
   onLocationSelect,
 }: NavigationProps) {
+  const { updateProfile } = useProfile();
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<LocationSearchResult[]>(PRESET_URBAN_LOCATIONS);
   const [isSearching, setIsSearching] = useState(false);
+  const [geoLoading, setGeoLoading] = useState(false);
+  const [geoError, setGeoError] = useState<string | null>(null);
 
   const navItems = [
     { id: 'dashboard' as ActiveTab, label: 'Dashboard', icon: LayoutDashboard },
@@ -45,6 +52,7 @@ export function Navigation({
 
   const handleSearch = async (query: string) => {
     setSearchQuery(query);
+    setGeoError(null);
     if (!query.trim() || query.length < 2) {
       setSearchResults(PRESET_URBAN_LOCATIONS);
       return;
@@ -62,6 +70,74 @@ export function Navigation({
     } finally {
       setIsSearching(false);
     }
+  };
+
+  const handleSelectLocation = (loc: LocationSearchResult) => {
+    onLocationSelect(loc);
+    // Persist in user profile
+    updateProfile({
+      locationName: loc.name,
+      coordinates: { lat: loc.lat, lng: loc.lng },
+    });
+    setShowLocationModal(false);
+    setGeoError(null);
+  };
+
+  // Browser Geolocation triggered ONLY after explicit user click!
+  const handleRequestBrowserGeolocation = () => {
+    setGeoError(null);
+
+    if (typeof window === 'undefined' || !navigator.geolocation) {
+      setGeoError('Geolocation is not supported by your current browser.');
+      return;
+    }
+
+    setGeoLoading(true);
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+
+          // Resolve city name via backend or coordinates
+          const detectedLoc: LocationSearchResult = {
+            id: `geo-current-${Date.now()}`,
+            name: `My Local Area (${lat.toFixed(2)}°N, ${lng.toFixed(2)}°E)`,
+            country: 'Resolved via GPS',
+            lat: Math.round(lat * 10000) / 10000,
+            lng: Math.round(lng * 10000) / 10000,
+          };
+
+          handleSelectLocation(detectedLoc);
+        } catch {
+          setGeoError('Failed to resolve atmospheric telemetry for your coordinates.');
+        } finally {
+          setGeoLoading(false);
+        }
+      },
+      (error) => {
+        setGeoLoading(false);
+        switch (error.code) {
+          case error.PERMISSION_DENIED:
+            setGeoError('Location permission was denied. You can select your city or locality manually from the search bar below.');
+            break;
+          case error.POSITION_UNAVAILABLE:
+            setGeoError('Location information is currently unavailable from your device.');
+            break;
+          case error.TIMEOUT:
+            setGeoError('Location request timed out. Please retry or choose from the list.');
+            break;
+          default:
+            setGeoError('An unknown error occurred while retrieving location.');
+        }
+      },
+      {
+        enableHighAccuracy: false,
+        timeout: 10000,
+        maximumAge: 300000,
+      }
+    );
   };
 
   return (
@@ -162,7 +238,10 @@ export function Navigation({
                 </h3>
               </div>
               <button
-                onClick={() => setShowLocationModal(false)}
+                onClick={() => {
+                  setShowLocationModal(false);
+                  setGeoError(null);
+                }}
                 className="p-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
                 aria-label="Close dialog"
               >
@@ -171,13 +250,49 @@ export function Navigation({
             </div>
 
             <div className="p-4 space-y-4">
+              {/* Explicit Browser Geolocation Trigger */}
+              <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <Crosshair className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <div className="text-xs">
+                    <div className="font-bold text-zinc-900 dark:text-zinc-100">Use Device GPS Coordinates</div>
+                    <div className="text-zinc-500 dark:text-zinc-400 text-[11px]">
+                      Only queried on explicit click. Never tracked in background.
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRequestBrowserGeolocation}
+                  disabled={geoLoading}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition disabled:opacity-50 shrink-0 flex items-center gap-1.5"
+                >
+                  {geoLoading ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Detecting...</span>
+                    </>
+                  ) : (
+                    <span>Use GPS</span>
+                  )}
+                </button>
+              </div>
+
+              {geoError && (
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <span>{geoError}</span>
+                </div>
+              )}
+
+              {/* Search input */}
               <div className="relative">
                 <Search className="absolute left-3 top-3 w-4 h-4 text-zinc-400" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => handleSearch(e.target.value)}
-                  placeholder="Search city, district, or region..."
+                  placeholder="Search city, district, or locality (e.g. Anand Vihar, Delhi)..."
                   className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   autoFocus
                 />
@@ -187,14 +302,11 @@ export function Navigation({
                 <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
                   {searchQuery ? 'Search Results' : 'Major Winter Smog Hotspots & Baselines'}
                 </p>
-                <div className="max-h-60 overflow-y-auto space-y-1">
+                <div className="max-h-56 overflow-y-auto space-y-1">
                   {searchResults.map((loc) => (
                     <button
                       key={loc.id}
-                      onClick={() => {
-                        onLocationSelect(loc);
-                        setShowLocationModal(false);
-                      }}
+                      onClick={() => handleSelectLocation(loc)}
                       className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left text-sm hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition group"
                     >
                       <div className="flex items-center gap-2">
@@ -216,16 +328,19 @@ export function Navigation({
                     </button>
                   ))}
                   {searchResults.length === 0 && !isSearching && (
-                    <p className="text-sm text-zinc-500 text-center py-4">No matching locations found.</p>
+                    <p className="text-sm text-zinc-500 text-center py-4">No matching locations found. Check spelling or try a larger city.</p>
                   )}
                 </div>
               </div>
             </div>
 
             <div className="bg-zinc-50 dark:bg-zinc-800/60 p-3 px-4 text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center justify-between border-t border-zinc-200 dark:border-zinc-800">
-              <span>Telemetry sourced via Open-Meteo Global Coordinates API</span>
+              <span>Geocoding via Open-Meteo & verified geographic coordinate registry</span>
               <button
-                onClick={() => setShowLocationModal(false)}
+                onClick={() => {
+                  setShowLocationModal(false);
+                  setGeoError(null);
+                }}
                 className="text-xs font-medium text-emerald-600 hover:underline"
               >
                 Close

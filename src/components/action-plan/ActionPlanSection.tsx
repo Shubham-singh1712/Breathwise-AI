@@ -233,3 +233,4 @@ export function ActionPlanSection({ airQuality, onAskAIWithPrompt }: ActionPlanS
     </div>
   );
 }
+

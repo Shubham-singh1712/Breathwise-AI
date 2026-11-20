@@ -88,3 +88,4 @@ export function BrandLogo({ className = '', size = 'md', showSubtitle = true }: 
     </div>
   );
 }
+

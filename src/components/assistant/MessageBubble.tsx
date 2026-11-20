@@ -108,3 +108,4 @@ export function MessageBubble({ message, onSelectFollowUp }: MessageBubbleProps)
     </div>
   );
 }
+
