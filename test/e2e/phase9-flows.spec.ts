@@ -123,7 +123,7 @@ const MOCK_CITIES_PAYLOAD = {
 
 test.describe('Phase 9: India Air Intelligence, Commute Simulator & Cross-Tab Sync', () => {
   test('city intelligence cards, pollutant matrix, and tab state preservation', async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(25_000);
     await page.route('**/api/air-quality/cities', async (route) => {
       await route.fulfill({
         status: 200,
@@ -132,9 +132,17 @@ test.describe('Phase 9: India Air Intelligence, Commute Simulator & Cross-Tab Sy
       });
     });
 
+    await page.route('**/api/air-quality/city/*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: MOCK_CITIES_PAYLOAD.data[0].allStations }),
+      });
+    });
+
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
 
     // Navigate to Air Quality Intelligence tab
     await page.getByRole('button', { name: 'Air Quality Intelligence' }).click();
@@ -150,14 +158,24 @@ test.describe('Phase 9: India Air Intelligence, Commute Simulator & Cross-Tab Sy
     await expect(page).toHaveURL(/city=Ludhiana/);
     await expect(page.getByRole('button', { name: /Ask AI About Ludhiana Station/i })).toBeVisible();
 
+    // Rapid city switch: Delhi -> Ludhiana -> verify Ludhiana remains active
+    await page.locator('main button', { hasText: 'Delhi' }).first().click();
+    await expect(page).toHaveURL(/city=Delhi/);
+    await page.locator('main button', { hasText: 'Ludhiana' }).first().click();
+    await expect(page).toHaveURL(/city=Ludhiana/);
+
     // Switch to Solutions tab without page reload and verify Ludhiana sync
     await page.getByRole('button', { name: 'Solutions' }).click();
     await expect(page.getByRole('heading', { name: 'Practical pollution solutions' })).toBeVisible();
     await expect(page.getByText(/Ludhiana/i).first()).toBeVisible();
+
+    // Navigate to AI Assistant via Solutions CTA and verify Ludhiana context in prompt
+    await page.getByRole('button', { name: /Ask the AI about this category/i }).click();
+    await expect(page.getByText(/Ludhiana/i).first()).toBeVisible();
   });
 
   test('commute carbon & cost simulator calculates, toggles period, and persists across reload', async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(25_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/?tab=impact');
     await page.waitForLoadState('networkidle');

@@ -1,25 +1,57 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { AirQualityData } from '@/lib/types';
 import { DEMO_CITIES } from '@/lib/mock-data';
 import { Navigation, ActiveTab } from '@/components/Navigation';
 import { LandingSection } from '@/components/landing/LandingSection';
-import { ImpactSection } from '@/components/impact/ImpactSection';
-import { CommunitySection } from '@/components/community/CommunitySection';
-import { ProfileSection } from '@/components/profile/ProfileSection';
-import { AssistantSection } from '@/components/assistant/AssistantSection';
-import { ActionPlanSection } from '@/components/action-plan/ActionPlanSection';
-import { IndoorQualitySection } from '@/components/indoor/IndoorQualitySection';
 import { LocationSearchResult } from '@/lib/services/geocodingService';
 import { BrandLogo } from '@/components/BrandLogo';
 import { AQIScaleId } from '@/lib/aqi-classification';
 import { useProfile } from '@/components/profile/ProfileContext';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
-import { IndiaCityIntelligenceSection } from '@/components/air-quality/IndiaCityIntelligenceSection';
-import { SolutionsSection } from '@/components/solutions/SolutionsSection';
 import type { CommuteSimulatorInsight } from '@/components/impact/CommuteSimulator';
 import type { CpcbStationObservation } from '@/lib/types-cpcb';
+
+const TabLoadingFallback = () => (
+  <div className="py-12 text-center text-xs font-mono text-[#9BAF9C]" role="status">
+    Loading section...
+  </div>
+);
+
+const IndiaCityIntelligenceSection = dynamic(
+  () => import('@/components/air-quality/IndiaCityIntelligenceSection').then((m) => m.IndiaCityIntelligenceSection),
+  { loading: TabLoadingFallback }
+);
+const SolutionsSection = dynamic(
+  () => import('@/components/solutions/SolutionsSection').then((m) => m.SolutionsSection),
+  { loading: TabLoadingFallback }
+);
+const AssistantSection = dynamic(
+  () => import('@/components/assistant/AssistantSection').then((m) => m.AssistantSection),
+  { loading: TabLoadingFallback }
+);
+const ActionPlanSection = dynamic(
+  () => import('@/components/action-plan/ActionPlanSection').then((m) => m.ActionPlanSection),
+  { loading: TabLoadingFallback }
+);
+const IndoorQualitySection = dynamic(
+  () => import('@/components/indoor/IndoorQualitySection').then((m) => m.IndoorQualitySection),
+  { loading: TabLoadingFallback }
+);
+const ImpactSection = dynamic(
+  () => import('@/components/impact/ImpactSection').then((m) => m.ImpactSection),
+  { loading: TabLoadingFallback }
+);
+const CommunitySection = dynamic(
+  () => import('@/components/community/CommunitySection').then((m) => m.CommunitySection),
+  { loading: TabLoadingFallback }
+);
+const ProfileSection = dynamic(
+  () => import('@/components/profile/ProfileSection').then((m) => m.ProfileSection),
+  { loading: TabLoadingFallback }
+);
 
 export function HomePageController({ initialTab = 'overview' }: { initialTab?: ActiveTab }) {
   const { profile } = useProfile();
@@ -210,6 +242,12 @@ export function HomePageController({ initialTab = 'overview' }: { initialTab?: A
 
   return (
     <div className="min-h-screen bg-[#080D12] text-[#F0EFE6] selection:bg-[#477B60]/40 flex flex-col font-sans">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-xl focus:bg-[#477B60] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Skip to main content
+      </a>
       <Navigation
         activeTab={activeTab}
         onTabChange={navigate}
@@ -217,7 +255,7 @@ export function HomePageController({ initialTab = 'overview' }: { initialTab?: A
         onLocationSelect={handleLocationSelect}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-0 pb-24 md:pb-12">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-0 pb-24 md:pb-12 outline-none">
         <ErrorBoundary>
           {activeTab === 'overview' && (
             <LandingSection

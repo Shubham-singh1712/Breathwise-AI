@@ -5,6 +5,12 @@ import {
   sanitizePromptText,
   validateMutationOrigin,
 } from '../src/lib/server/security-core.ts';
+import {
+  createSession,
+  hashPassword,
+  verifyPassword,
+} from '../src/lib/server/auth.ts';
+import database from '../src/lib/server/database.ts';
 import { generateAIResponse } from '../src/lib/services/aiService.ts';
 import { DEMO_CITIES } from '../src/lib/mock-data.ts';
 
@@ -83,6 +89,30 @@ describe('Security hardening', () => {
     } finally {
       if (prevKey) process.env.GEMINI_API_KEY = prevKey;
       if (prevGoogleKey) process.env.GOOGLE_GENERATIVE_AI_API_KEY = prevGoogleKey;
+    }
+  });
+
+  it('hashes passwords with unique salts and enforces session ownership', () => {
+    const hashed = hashPassword('StrongPass!2026');
+    assert.ok(hashed.salt.length >= 16);
+    assert.ok(!hashed.hash.includes('StrongPass!2026'));
+    assert.equal(verifyPassword('StrongPass!2026', hashed.salt, hashed.hash), true);
+    assert.equal(verifyPassword('WrongPass!2026', hashed.salt, hashed.hash), false);
+
+    const now = new Date().toISOString();
+    const userRes = database
+      .prepare('INSERT INTO users (email, password_salt, password_hash, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(`sec-${Date.now()}@example.test`, hashed.salt, hashed.hash, 'Sec', now, now);
+    const userId = Number(userRes.lastInsertRowid);
+    try {
+      const sessionId = createSession(userId);
+      const found = database.prepare('SELECT user_id FROM sessions WHERE id = ?').get(sessionId) as { user_id: number } | undefined;
+      assert.equal(found?.user_id, userId);
+
+      const forged = database.prepare('SELECT user_id FROM sessions WHERE id = ?').get(`${sessionId}-forged`);
+      assert.equal(forged, undefined);
+    } finally {
+      database.prepare('DELETE FROM users WHERE id = ?').run(userId);
     }
   });
 });

@@ -58,14 +58,14 @@ function buildSystemPrompt(aq: AirQualityData, profile?: UserProfile): string {
   const weather = `Weather – Temp: ${aq.weather.temperatureC}°C, Humidity: ${aq.weather.humidityPercent}%, Wind: ${aq.weather.windSpeedKmh} km/h ${aq.weather.windDirectionCompass}, Pressure: ${aq.weather.atmosphericPressureHpa} hPa. ${inversion}`;
   const profileFactors = profile
     ? [
-        profile.commuteMethod && `Commute method: ${profile.commuteMethod}`,
-        profile.householdContext.hasRespiratoryCondition && 'Respiratory condition present',
-        profile.householdContext.hasInfantsOrChildren && 'Infants/children present',
-        profile.householdContext.hasElderlyMembers && 'Elderly members present',
-        profile.personalPreferences.hasHomeAirPurifier && 'Home HEPA purifier available',
-      ]
-        .filter(Boolean)
-        .join(', ')
+      profile.commuteMethod && `Commute method: ${profile.commuteMethod}`,
+      profile.householdContext.hasRespiratoryCondition && 'Respiratory condition present',
+      profile.householdContext.hasInfantsOrChildren && 'Infants/children present',
+      profile.householdContext.hasElderlyMembers && 'Elderly members present',
+      profile.personalPreferences.hasHomeAirPurifier && 'Home HEPA purifier available',
+    ]
+      .filter(Boolean)
+      .join(', ')
     : '';
   const provenance =
     `Provider: ${aq.dataSource.provider}\n` +

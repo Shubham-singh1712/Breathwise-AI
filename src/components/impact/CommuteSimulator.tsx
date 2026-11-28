@@ -261,9 +261,10 @@ export function CommuteSimulator({
             min={0}
             max={60}
             step={0.5}
+            aria-valuetext={`${oneWayDistanceKm} kilometers`}
             value={oneWayDistanceKm}
             onChange={(e) => setOneWayDistanceKm(Number(e.target.value))}
-            className="w-full accent-[#477B60]"
+            className="w-full h-6 accent-[#477B60]"
           />
           <input
             type="number"
@@ -273,7 +274,7 @@ export function CommuteSimulator({
             aria-label="One-way distance in kilometers"
             value={oneWayDistanceKm}
             onChange={(e) => setOneWayDistanceKm(Math.max(0, Number(e.target.value)))}
-            className="w-full rounded-xl border border-[#F0EFE6]/10 bg-[#0B1420] px-3 py-1.5 text-xs font-mono text-[#F0EFE6]"
+            className="w-full min-h-[36px] rounded-xl border border-[#F0EFE6]/10 bg-[#0B1420] px-3 py-1.5 text-xs font-mono text-[#F0EFE6]"
           />
         </div>
 
@@ -290,9 +291,10 @@ export function CommuteSimulator({
             min={0}
             max={31}
             step={1}
+            aria-valuetext={`${travelDaysPerMonth} days per month`}
             value={travelDaysPerMonth}
             onChange={(e) => setTravelDaysPerMonth(Number(e.target.value))}
-            className="w-full accent-[#477B60]"
+            className="w-full h-6 accent-[#477B60]"
           />
           <input
             type="number"
@@ -304,7 +306,7 @@ export function CommuteSimulator({
             onChange={(e) =>
               setTravelDaysPerMonth(Math.min(31, Math.max(0, Math.round(Number(e.target.value)))))
             }
-            className="w-full rounded-xl border border-[#F0EFE6]/10 bg-[#0B1420] px-3 py-1.5 text-xs font-mono text-[#F0EFE6]"
+            className="w-full min-h-[36px] rounded-xl border border-[#F0EFE6]/10 bg-[#0B1420] px-3 py-1.5 text-xs font-mono text-[#F0EFE6]"
           />
         </div>
 
@@ -350,51 +352,54 @@ export function CommuteSimulator({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {currentSpec.pricingModel === 'fuel_efficiency' && (
           <div className="rounded-xl border border-[#F0EFE6]/10 bg-[#080D12]/60 p-3">
-            <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[#9BAF9C] mb-1">
-              <Fuel className="w-3.5 h-3.5 text-[#D9B675]" />
+            <label htmlFor="sim-current-efficiency" className="flex items-center gap-1.5 text-[11px] font-semibold text-[#9BAF9C] mb-1">
+              <Fuel className="w-3.5 h-3.5 text-[#D9B675]" aria-hidden="true" />
               Current efficiency (km/{currentSpec.costUnitLabel})
             </label>
             <input
+              id="sim-current-efficiency"
               type="number"
               min={1}
               step={0.5}
               value={currentEfficiency}
               onChange={(e) => setCurrentEfficiency(Math.max(1, Number(e.target.value)))}
-              className="w-full rounded-lg border border-[#F0EFE6]/10 bg-[#0B1420] px-2.5 py-1.5 text-xs font-mono text-[#F0EFE6]"
+              className="w-full min-h-[36px] rounded-lg border border-[#F0EFE6]/10 bg-[#0B1420] px-2.5 py-1.5 text-xs font-mono text-[#F0EFE6]"
             />
           </div>
         )}
 
         {currentSpec.pricingModel !== 'zero_cost' && (
           <div className="rounded-xl border border-[#F0EFE6]/10 bg-[#080D12]/60 p-3">
-            <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[#9BAF9C] mb-1">
-              <Wallet className="w-3.5 h-3.5 text-[#D9B675]" />
+            <label htmlFor="sim-current-price" className="flex items-center gap-1.5 text-[11px] font-semibold text-[#9BAF9C] mb-1">
+              <Wallet className="w-3.5 h-3.5 text-[#D9B675]" aria-hidden="true" />
               Current price (INR / {currentSpec.costUnitLabel})
             </label>
             <input
+              id="sim-current-price"
               type="number"
               min={0}
               step={0.5}
               value={currentUnitPrice}
               onChange={(e) => setCurrentUnitPrice(Math.max(0, Number(e.target.value)))}
-              className="w-full rounded-lg border border-[#F0EFE6]/10 bg-[#0B1420] px-2.5 py-1.5 text-xs font-mono text-[#F0EFE6]"
+              className="w-full min-h-[36px] rounded-lg border border-[#F0EFE6]/10 bg-[#0B1420] px-2.5 py-1.5 text-xs font-mono text-[#F0EFE6]"
             />
           </div>
         )}
 
         {altSpec.pricingModel !== 'zero_cost' && (
           <div className="rounded-xl border border-[#F0EFE6]/10 bg-[#080D12]/60 p-3">
-            <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[#9BAF9C] mb-1">
-              <Wallet className="w-3.5 h-3.5 text-[#78A8CE]" />
+            <label htmlFor="sim-alt-price" className="flex items-center gap-1.5 text-[11px] font-semibold text-[#9BAF9C] mb-1">
+              <Wallet className="w-3.5 h-3.5 text-[#78A8CE]" aria-hidden="true" />
               Alternative price (INR / {altSpec.costUnitLabel})
             </label>
             <input
+              id="sim-alt-price"
               type="number"
               min={0}
               step={0.5}
               value={altUnitPrice}
               onChange={(e) => setAltUnitPrice(Math.max(0, Number(e.target.value)))}
-              className="w-full rounded-lg border border-[#F0EFE6]/10 bg-[#0B1420] px-2.5 py-1.5 text-xs font-mono text-[#F0EFE6]"
+              className="w-full min-h-[36px] rounded-lg border border-[#F0EFE6]/10 bg-[#0B1420] px-2.5 py-1.5 text-xs font-mono text-[#F0EFE6]"
             />
           </div>
         )}
@@ -402,13 +407,13 @@ export function CommuteSimulator({
 
       {/* Results & Bar Chart */}
       {!result.valid ? (
-        <div className="rounded-2xl border border-[#D9B675]/30 bg-[#D9B675]/10 p-4 text-xs text-[#D9B675]">
+        <div role="alert" className="rounded-2xl border border-[#D9B675]/30 bg-[#D9B675]/10 p-4 text-xs text-[#D9B675]">
           {result.unavailableReason}
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           {/* KPI Outputs */}
-          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div aria-live="polite" className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="rounded-2xl border border-[#477B60]/40 bg-[#10231D]/70 p-4 space-y-1">
               <span className="text-[11px] font-mono uppercase text-[#9BAF9C]">
                 Est. CO2e Avoided ({period})
@@ -453,6 +458,29 @@ export function CommuteSimulator({
             <div className="text-xs font-semibold text-[#9BAF9C] uppercase font-mono">
               Emissions Comparison ({period})
             </div>
+
+            <table className="sr-only">
+              <caption>Commute emissions and cost comparison</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Mode</th>
+                  <th scope="col">Emissions (kg CO2e)</th>
+                  <th scope="col">Cost (INR)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>{result.currentModeSpec.label}</td>
+                  <td>{result.currentEmissionsKg ?? 'Unavailable'}</td>
+                  <td>{result.currentCostInr}</td>
+                </tr>
+                <tr>
+                  <td>{result.alternativeModeSpec.label}</td>
+                  <td>{result.alternativeEmissionsKg ?? 'Unavailable'}</td>
+                  <td>{result.alternativeCostInr}</td>
+                </tr>
+              </tbody>
+            </table>
 
             <div className="space-y-3">
               <div>

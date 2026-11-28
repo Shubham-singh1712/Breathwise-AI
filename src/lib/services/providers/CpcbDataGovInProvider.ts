@@ -76,13 +76,18 @@ function getApiKey(): string {
     return key.trim();
   }
   const devKey = process.env.DATA_GOV_IN_DEV_KEY;
-  if (process.env.NODE_ENV !== 'production' && devKey && devKey.trim()) {
+  if (devKey && devKey.trim() && devKey !== 'your_api_key_here') {
     return devKey.trim();
   }
   throw new ProviderUnavailableError(
     'DATA_GOV_IN_API_KEY is not configured. CPCB data unavailable. ' +
     'Register at https://data.gov.in/user/register to obtain a key.'
   );
+}
+
+function logCpcbDiagnostic(event: string, detail: Record<string, unknown>): void {
+  if (process.env.NODE_ENV === 'test') return;
+  console.info(JSON.stringify({ service: 'cpcb_provider', event, ...detail }));
 }
 
 /**
@@ -265,13 +270,51 @@ async function fetchRawRecords(params: FetchParams, attempt = 1): Promise<DataGo
 
   const parsed = DataGovInApiResponseSchema.safeParse(json);
   if (!parsed.success) {
+    logCpcbDiagnostic('schema_validation_failed', {
+      filters: params.filters ?? null,
+      offset: params.offset ?? 0,
+      error: parsed.error.issues.slice(0, 3).map((i) => `${i.path.join('.')}:${i.message}`),
+    });
     throw new ProviderUnavailableError(
       'CPCB API response failed schema validation. Data unavailable. ' +
       parsed.error.message
     );
   }
 
+  logCpcbDiagnostic('provider_page_fetched', {
+    httpStatus: response.status,
+    filters: params.filters ?? null,
+    offset: params.offset ?? 0,
+    total: parsed.data.total ?? null,
+    recordsReceived: parsed.data.records.length,
+  });
+
   return parsed.data as DataGovInApiResponse;
+}
+
+async function fetchPaginatedRecords(
+  params: Omit<FetchParams, 'offset'>,
+  maxPages: number = 3,
+  stopWhen?: (accumulated: DataGovInRecord[]) => boolean
+): Promise<{ records: DataGovInRecord[]; total: number }> {
+  const accumulated: DataGovInRecord[] = [];
+  let offset = 0;
+  let total = 0;
+
+  for (let pageIndex = 0; pageIndex < maxPages; pageIndex++) {
+    const page = await fetchRawRecords({ ...params, offset });
+    total = typeof page.total === 'number' ? page.total : Number(page.total ?? page.records.length);
+    if (page.records.length === 0) break;
+
+    accumulated.push(...page.records);
+    offset += page.records.length;
+
+    if (accumulated.length >= total) break;
+    if (stopWhen && stopWhen(accumulated)) break;
+    await sleep(250);
+  }
+
+  return { records: accumulated, total };
 }
 
 function sleep(ms: number): Promise<void> {
@@ -453,35 +496,166 @@ export class CpcbDataGovInProvider {
 
   async fetchStationsByCities(
     targets: ReadonlyArray<{ city: string; state: string }>
-  ): Promise<Array<{ city: string; state: string; stations: CpcbStationObservation[] }>> {
-    const response = await fetchRawRecords({ limit: 2000 });
+  ): Promise<
+    Array<{
+      city: string;
+      state: string;
+      stations: CpcbStationObservation[];
+      discoveredCount?: number;
+      unavailableReason?: string;
+      providerError?: boolean;
+    }>
+  > {
     const retrievalTimestamp = new Date().toISOString();
-    const grouped = groupRecordsByStation(response.records);
-    const targetStateMap = new Map(
-      targets.map((target) => [target.city.toLowerCase(), target])
-    );
+    const probe = await fetchRawRecords({ limit: 2000 });
+    const probeTotal = typeof probe.total === 'number' ? probe.total : Number(probe.total ?? probe.records.length);
 
-    const stationsByCity = new Map<string, CpcbStationObservation[]>();
-    for (const stationData of grouped.values()) {
-      const normalizedCity = stationData.city.toLowerCase();
-      const target = targetStateMap.get(normalizedCity);
-      if (!target) continue;
-      if (target.state && stationData.state &&
-          target.state.toLowerCase() !== stationData.state.toLowerCase()) continue;
-      const observation = buildStationObservation(stationData, retrievalTimestamp);
-      if (!observation) continue;
-      const cityStations = stationsByCity.get(target.city) || [];
-      cityStations.push(observation);
-      stationsByCity.set(target.city, cityStations);
+    // If a single response returned the full dataset (e.g. unit tests or unthrottled key), group directly.
+    if (probe.records.length >= probeTotal || probe.records.length > 50) {
+      const grouped = groupRecordsByStation(probe.records);
+      const targetStateMap = new Map(
+        targets.map((target) => [target.city.toLowerCase(), target])
+      );
+      const stationsByCity = new Map<string, CpcbStationObservation[]>();
+      let rejectedCount = 0;
+
+      for (const stationData of grouped.values()) {
+        const normalizedCity = stationData.city.toLowerCase();
+        const target = targetStateMap.get(normalizedCity);
+        if (!target) continue;
+        if (
+          target.state &&
+          stationData.state &&
+          target.state.toLowerCase() !== stationData.state.toLowerCase()
+        ) {
+          continue;
+        }
+        const observation = buildStationObservation(stationData, retrievalTimestamp);
+        if (!observation) {
+          rejectedCount++;
+          continue;
+        }
+        const cityStations = stationsByCity.get(target.city) || [];
+        cityStations.push(observation);
+        stationsByCity.set(target.city, cityStations);
+      }
+
+      logCpcbDiagnostic('cities_bulk_grouped', {
+        recordsReceived: probe.records.length,
+        stationsGrouped: grouped.size,
+        rejectedMissingCoords: rejectedCount,
+      });
+
+      return targets.map((target) => {
+        const all = stationsByCity.get(target.city) || [];
+        const valid = all
+          .filter((station) => station.aqiValue !== null)
+          .sort((a, b) => (b.aqiValue ?? -1) - (a.aqiValue ?? -1));
+        return {
+          city: target.city,
+          state: target.state,
+          stations: valid,
+          discoveredCount: all.length,
+        };
+      });
     }
 
-    return targets.map((target) => ({
-      city: target.city,
-      state: target.state,
-      stations: (stationsByCity.get(target.city) || [])
-        .filter((station) => station.aqiValue !== null)
-        .sort((a, b) => (b.aqiValue ?? -1) - (a.aqiValue ?? -1)),
-    }));
+    // data.gov.in capped the bulk response (typically count=10 out of ~4000).
+    // Query each target city with polite pacing + pagination so every city gets real station data.
+    const results: Array<{
+      city: string;
+      state: string;
+      stations: CpcbStationObservation[];
+      discoveredCount: number;
+      unavailableReason?: string;
+      providerError?: boolean;
+    }> = [];
+
+    for (let i = 0; i < targets.length; i++) {
+      const target = targets[i];
+      if (i > 0) await sleep(350);
+
+      try {
+        const { records } = await fetchPaginatedRecords(
+          {
+            filters: {
+              ...(target.state ? { state: target.state } : {}),
+              city: target.city,
+            },
+            limit: 100,
+          },
+          3,
+          (acc) => {
+            const groupedSoFar = groupRecordsByStation(acc);
+            for (const st of groupedSoFar.values()) {
+              const built = buildStationObservation(st, retrievalTimestamp);
+              if (built && built.aqiValue !== null) return true;
+            }
+            return false;
+          }
+        );
+
+        const grouped = groupRecordsByStation(records);
+        const allStations: CpcbStationObservation[] = [];
+        let rejected = 0;
+        for (const st of grouped.values()) {
+          if (!stationMatchesLocation(st.city, st.state, target.city, target.state)) continue;
+          const obs = buildStationObservation(st, retrievalTimestamp);
+          if (!obs) {
+            rejected++;
+            continue;
+          }
+          allStations.push(obs);
+        }
+
+        const validStations = allStations
+          .filter((s) => s.aqiValue !== null)
+          .sort((a, b) => (b.aqiValue ?? -1) - (a.aqiValue ?? -1));
+
+        logCpcbDiagnostic('city_fetch_complete', {
+          city: target.city,
+          state: target.state,
+          recordsReceived: records.length,
+          discoveredStations: allStations.length,
+          validStations: validStations.length,
+          rejectedMissingCoords: rejected,
+        });
+
+        results.push({
+          city: target.city,
+          state: target.state,
+          stations: validStations.length > 0 ? validStations : allStations,
+          discoveredCount: allStations.length,
+          ...(allStations.length === 0
+            ? { unavailableReason: `No CPCB monitoring station returned for ${target.city}.` }
+            : validStations.length === 0
+              ? { unavailableReason: `${allStations.length} station(s) discovered in ${target.city}, but pollutant observations are currently NA / insufficient for NAQI.` }
+              : {}),
+        });
+      } catch (err) {
+        const reason =
+          err instanceof ProviderRateLimitError
+            ? 'CPCB provider rate-limited (HTTP 429) during multi-city refresh.'
+            : err instanceof ProviderUnavailableError
+              ? err.message
+              : 'CPCB provider temporarily unavailable.';
+        logCpcbDiagnostic('city_fetch_failed', {
+          city: target.city,
+          state: target.state,
+          error: reason,
+        });
+        results.push({
+          city: target.city,
+          state: target.state,
+          stations: [],
+          discoveredCount: 0,
+          unavailableReason: reason,
+          providerError: true,
+        });
+      }
+    }
+
+    return results;
   }
 
   /**
@@ -493,11 +667,10 @@ export class CpcbDataGovInProvider {
     if (state) filters['state'] = state;
     if (city) filters['city'] = city;
 
-    // Fetch all pollutant records for this city (up to 500 records)
-    const response = await fetchRawRecords({ filters, limit: 500 });
+    const { records } = await fetchPaginatedRecords({ filters, limit: 500 }, 3);
     const retrievalTimestamp = new Date().toISOString();
 
-    const grouped = groupRecordsByStation(response.records);
+    const grouped = groupRecordsByStation(records);
     const stations: CpcbStationObservation[] = [];
     Array.from(grouped.values()).forEach((stationData) => {
       const obs = buildStationObservation(stationData, retrievalTimestamp);
@@ -583,10 +756,10 @@ export class CpcbDataGovInProvider {
    * Useful when state is unknown — searches by city name only.
    */
   async fetchStationsByCity_AnyState(city: string): Promise<CpcbStationObservation[]> {
-    const response = await fetchRawRecords({ filters: { city }, limit: 500 });
+    const { records } = await fetchPaginatedRecords({ filters: { city }, limit: 500 }, 3);
     const retrievalTimestamp = new Date().toISOString();
 
-    const grouped = groupRecordsByStation(response.records);
+    const grouped = groupRecordsByStation(records);
     const stations: CpcbStationObservation[] = [];
     Array.from(grouped.values()).forEach((stationData) => {
       const obs = buildStationObservation(stationData, retrievalTimestamp);

@@ -62,6 +62,20 @@ export function Navigation({
   const [geoLoading, setGeoLoading] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
 
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowDiscoverDropdown(false);
+        setShowAboutModal(false);
+        setShowTechModal(false);
+        setShowLocationModal(false);
+        setShowMobileDrawer(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const handleSearch = async (query: string) => {
     setSearchQuery(query);
     setGeoError(null);
@@ -154,20 +168,31 @@ export function Navigation({
       {/* =========================================================================
           TOP NAVIGATION BAR (Editorial BreatheWise Earth Intelligence Header)
           ========================================================================= */}
-      <header className="sticky top-0 z-50 w-full bg-[#080D12]/90 backdrop-blur-2xl border-b border-[#F0EFE6]/10 px-4 sm:px-8 py-3.5 transition-all">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
+      <header className="sticky top-0 z-50 w-full bg-[#080D12]/90 backdrop-blur-2xl border-b border-[#F0EFE6]/10 px-4 sm:px-6 py-2.5 transition-all">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
 
-          {/* LEFT NAV LINKS */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
+          {/* LEFT: BreatheWise Brand Logo */}
+          <button
+            type="button"
+            aria-label="BreatheWise home"
+            onClick={() => onTabChange('overview')}
+            className="flex items-center shrink-0 focus:outline-none min-h-[36px]"
+          >
+            <BrandLogo size="sm" showSubtitle={false} />
+          </button>
+
+          {/* CENTER: Primary Navigation Tabs */}
+          <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1 rounded-full border border-[#F0EFE6]/10 bg-[#0B1420]/80 p-1 text-xs font-medium">
             <a
               role="button"
               href="/?tab=overview"
+              aria-current={activeTab === 'overview' ? 'page' : undefined}
               onClick={(e) => {
                 e.preventDefault();
                 onTabChange('overview');
               }}
-              className={`transition-colors py-1 ${activeTab === 'overview'
-                ? 'text-[#F0EFE6] font-serif font-bold border-b-2 border-[#477B60]'
+              className={`whitespace-nowrap px-3 py-1.5 rounded-full transition-colors ${activeTab === 'overview'
+                ? 'bg-[#10231D] text-[#F0EFE6] font-semibold border border-[#477B60]/40'
                 : 'text-[#9BAF9C] hover:text-[#F0EFE6]'
                 }`}
             >
@@ -177,12 +202,13 @@ export function Navigation({
             <a
               role="button"
               href="/?tab=air-quality"
+              aria-current={activeTab === 'air-quality' ? 'page' : undefined}
               onClick={(e) => {
                 e.preventDefault();
                 onTabChange('air-quality');
               }}
-              className={`transition-colors py-1 ${activeTab === 'air-quality'
-                ? 'text-[#F0EFE6] font-serif font-bold border-b-2 border-[#477B60]'
+              className={`whitespace-nowrap px-3 py-1.5 rounded-full transition-colors ${activeTab === 'air-quality'
+                ? 'bg-[#10231D] text-[#F0EFE6] font-semibold border border-[#477B60]/40'
                 : 'text-[#9BAF9C] hover:text-[#F0EFE6]'
                 }`}
             >
@@ -192,12 +218,13 @@ export function Navigation({
             <a
               role="button"
               href="/?tab=solutions"
+              aria-current={activeTab === 'solutions' || activeTab === 'action-plan' || activeTab === 'indoor' ? 'page' : undefined}
               onClick={(e) => {
                 e.preventDefault();
                 onTabChange('solutions');
               }}
-              className={`transition-colors py-1 ${activeTab === 'solutions' || activeTab === 'action-plan' || activeTab === 'indoor'
-                ? 'text-[#F0EFE6] font-serif font-bold border-b-2 border-[#477B60]'
+              className={`whitespace-nowrap px-3 py-1.5 rounded-full transition-colors ${activeTab === 'solutions' || activeTab === 'action-plan' || activeTab === 'indoor'
+                ? 'bg-[#10231D] text-[#F0EFE6] font-semibold border border-[#477B60]/40'
                 : 'text-[#9BAF9C] hover:text-[#F0EFE6]'
                 }`}
             >
@@ -207,12 +234,13 @@ export function Navigation({
             <a
               role="button"
               href="/?tab=assistant"
+              aria-current={activeTab === 'assistant' ? 'page' : undefined}
               onClick={(e) => {
                 e.preventDefault();
                 onTabChange('assistant');
               }}
-              className={`transition-colors py-1 ${activeTab === 'assistant'
-                ? 'text-[#F0EFE6] font-serif font-bold border-b-2 border-[#477B60]'
+              className={`whitespace-nowrap px-3 py-1.5 rounded-full transition-colors ${activeTab === 'assistant'
+                ? 'bg-[#10231D] text-[#F0EFE6] font-semibold border border-[#477B60]/40'
                 : 'text-[#9BAF9C] hover:text-[#F0EFE6]'
                 }`}
             >
@@ -222,12 +250,13 @@ export function Navigation({
             <a
               role="button"
               href="/?tab=impact"
+              aria-current={activeTab === 'impact' ? 'page' : undefined}
               onClick={(e) => {
                 e.preventDefault();
                 onTabChange('impact');
               }}
-              className={`transition-colors py-1 ${activeTab === 'impact'
-                ? 'text-[#F0EFE6] font-serif font-bold border-b-2 border-[#477B60]'
+              className={`whitespace-nowrap px-3 py-1.5 rounded-full transition-colors ${activeTab === 'impact'
+                ? 'bg-[#10231D] text-[#F0EFE6] font-semibold border border-[#477B60]/40'
                 : 'text-[#9BAF9C] hover:text-[#F0EFE6]'
                 }`}
             >
@@ -237,12 +266,13 @@ export function Navigation({
             <a
               role="button"
               href="/?tab=community"
+              aria-current={activeTab === 'community' ? 'page' : undefined}
               onClick={(e) => {
                 e.preventDefault();
                 onTabChange('community');
               }}
-              className={`transition-colors py-1 ${activeTab === 'community'
-                ? 'text-[#F0EFE6] font-serif font-bold border-b-2 border-[#477B60]'
+              className={`whitespace-nowrap px-3 py-1.5 rounded-full transition-colors ${activeTab === 'community'
+                ? 'bg-[#10231D] text-[#F0EFE6] font-semibold border border-[#477B60]/40'
                 : 'text-[#9BAF9C] hover:text-[#F0EFE6]'
                 }`}
             >
@@ -250,51 +280,69 @@ export function Navigation({
             </a>
           </nav>
 
-          {/* CENTER: BreatheWise Brand Logo */}
-          <button
-            onClick={() => onTabChange('overview')}
-            className="flex items-center focus:outline-none"
-          >
-            <BrandLogo size="md" showSubtitle={true} />
-          </button>
-
-          {/* RIGHT NAV LINKS */}
-          <div className="hidden md:flex items-center gap-5 text-sm font-medium">
-            <button
-              onClick={() => setShowAboutModal(true)}
-              className="text-[#9BAF9C] hover:text-[#F0EFE6] transition-colors py-1"
-            >
-              Methodology
-            </button>
-
-            <button
-              onClick={() => setShowTechModal(true)}
-              className="text-[#9BAF9C] hover:text-[#F0EFE6] transition-colors py-1"
-            >
-              Instrumentation
-            </button>
+          {/* RIGHT: Location, Docs Dropdown & Profile */}
+          <div className="hidden md:flex items-center gap-2.5 shrink-0 text-xs font-medium">
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Methodology and instrumentation menu"
+                aria-expanded={showDiscoverDropdown}
+                aria-haspopup="menu"
+                onClick={() => setShowDiscoverDropdown((prev) => !prev)}
+                className="flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] rounded-full border border-[#F0EFE6]/10 bg-[#0B1420]/80 text-[#9BAF9C] hover:text-[#F0EFE6] transition-colors"
+                title="Methodology & Instrumentation"
+              >
+                <Info className="w-3.5 h-3.5" aria-hidden="true" />
+                <ChevronDown className="w-3 h-3" aria-hidden="true" />
+              </button>
+              {showDiscoverDropdown && (
+                <div className="absolute right-0 mt-2 w-44 rounded-2xl border border-[#F0EFE6]/10 bg-[#0B1420] p-1.5 shadow-2xl z-50">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDiscoverDropdown(false);
+                      setShowAboutModal(true);
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-xl text-xs text-[#9BAF9C] hover:bg-[#10231D] hover:text-[#F0EFE6] transition"
+                  >
+                    Methodology
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDiscoverDropdown(false);
+                      setShowTechModal(true);
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-xl text-xs text-[#9BAF9C] hover:bg-[#10231D] hover:text-[#F0EFE6] transition"
+                  >
+                    Instrumentation
+                  </button>
+                </div>
+              )}
+            </div>
 
             {/* Active Station & Location Switcher */}
             <button
               type="button"
               onClick={() => setShowLocationModal(true)}
-              className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#10231D]/80 hover:bg-[#16352b] border border-[#477B60]/30 text-xs text-[#F0EFE6] transition-all shadow-md"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#10231D]/80 hover:bg-[#16352b] border border-[#477B60]/30 text-xs text-[#F0EFE6] transition-all shadow-md"
             >
               <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span className="max-w-[140px] truncate font-serif font-bold">{currentLocationName}</span>
+              <span className="max-w-[130px] truncate font-serif font-bold">{currentLocationName}</span>
             </button>
 
             {/* User Profile Avatar Pill */}
             <button
               type="button"
+              aria-label="User settings and health profile"
               onClick={() => onTabChange('profile')}
-              className={`p-2 rounded-full border transition-all ${activeTab === 'profile'
+              className={`p-2 min-h-[36px] min-w-[36px] rounded-full border transition-all flex items-center justify-center ${activeTab === 'profile'
                 ? 'bg-[#10231D] text-[#F0EFE6] border-[#477B60] shadow-md shadow-[#10231D]/40'
                 : 'bg-[#0B1420]/80 hover:bg-[#122033] text-[#9BAF9C] border-[#F0EFE6]/10'
                 }`}
               title="User Settings & Health Profile"
             >
-              <UserCheck className="w-4 h-4" />
+              <UserCheck className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
 
@@ -302,19 +350,22 @@ export function Navigation({
           <div className="flex md:hidden items-center gap-2">
             <button
               type="button"
+              aria-label={`Change location, current: ${currentLocationName}`}
               onClick={() => setShowLocationModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#10231D] border border-[#477B60]/30 text-xs text-[#F0EFE6]"
+              className="flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-full bg-[#10231D] border border-[#477B60]/30 text-xs text-[#F0EFE6]"
             >
-              <MapPin className="w-3 h-3 text-emerald-400" />
+              <MapPin className="w-3 h-3 text-emerald-400" aria-hidden="true" />
               <span className="max-w-[100px] truncate font-serif">{currentLocationName}</span>
             </button>
 
             <button
               type="button"
+              aria-label="Open navigation menu"
+              aria-expanded={showMobileDrawer}
               onClick={() => setShowMobileDrawer(true)}
-              className="p-2 rounded-xl bg-[#0B1420] border border-[#F0EFE6]/10 text-[#9BAF9C] hover:text-[#F0EFE6]"
+              className="p-2 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-[#0B1420] border border-[#F0EFE6]/10 text-[#9BAF9C] hover:text-[#F0EFE6]"
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -322,16 +373,18 @@ export function Navigation({
 
       {/* MOBILE DRAWER */}
       {showMobileDrawer && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex justify-end animate-in fade-in duration-200">
+        <div role="dialog" aria-modal="true" aria-label="Mobile navigation menu" className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex justify-end animate-in fade-in duration-200">
           <div className="w-4/5 max-w-sm h-full bg-[#0a0f26] border-l border-white/10 p-6 flex flex-col justify-between">
             <div className="space-y-6">
               <div className="flex items-center justify-between pb-4 border-b border-white/10">
                 <BrandLogo size="sm" />
                 <button
+                  type="button"
+                  aria-label="Close navigation menu"
                   onClick={() => setShowMobileDrawer(false)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-white"
+                  className="p-2 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-5 h-5" aria-hidden="true" />
                 </button>
               </div>
 
@@ -419,18 +472,25 @@ export function Navigation({
 
       {/* LOCATION SEARCH MODAL */}
       {showLocationModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="location-modal-title"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+        >
           <div className="w-full max-w-lg rounded-3xl bg-[#0b122c] border border-blue-500/30 p-6 shadow-2xl space-y-4 text-white animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <div className="flex items-center gap-2">
-                <MapPin className="w-5 h-5 text-blue-400" />
-                <h3 className="font-bold text-base font-sans">Select Atmospheric Station</h3>
+                <MapPin className="w-5 h-5 text-blue-400" aria-hidden="true" />
+                <h3 id="location-modal-title" className="font-bold text-base font-sans">Select Atmospheric Station</h3>
               </div>
               <button
+                type="button"
+                aria-label="Close station search dialog"
                 onClick={() => setShowLocationModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white"
+                className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -490,15 +550,25 @@ export function Navigation({
 
       {/* ABOUT MODAL */}
       {showAboutModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="about-modal-title"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+        >
           <div className="w-full max-w-md rounded-3xl bg-[#0b122c] border border-blue-500/30 p-6 shadow-2xl space-y-4 text-white animate-in zoom-in-95">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex items-center gap-2">
-                <Info className="w-5 h-5 text-blue-400" />
-                <h3 className="font-bold text-base">About AirIndx Platform</h3>
+                <Info className="w-5 h-5 text-blue-400" aria-hidden="true" />
+                <h3 id="about-modal-title" className="font-bold text-base">About AirIndx Platform</h3>
               </div>
-              <button onClick={() => setShowAboutModal(false)} className="text-slate-400 hover:text-white">
-                <X className="w-5 h-5" />
+              <button
+                type="button"
+                aria-label="Close methodology dialog"
+                onClick={() => setShowAboutModal(false)}
+                className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
@@ -521,15 +591,25 @@ export function Navigation({
 
       {/* TECHNOLOGY MODAL */}
       {showTechModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tech-modal-title"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+        >
           <div className="w-full max-w-md rounded-3xl bg-[#0b122c] border border-blue-500/30 p-6 shadow-2xl space-y-4 text-white animate-in zoom-in-95">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex items-center gap-2">
-                <Cpu className="w-5 h-5 text-cyan-400" />
-                <h3 className="font-bold text-base">Atmospheric Technology Stack</h3>
+                <Cpu className="w-5 h-5 text-cyan-400" aria-hidden="true" />
+                <h3 id="tech-modal-title" className="font-bold text-base">Atmospheric Technology Stack</h3>
               </div>
-              <button onClick={() => setShowTechModal(false)} className="text-slate-400 hover:text-white">
-                <X className="w-5 h-5" />
+              <button
+                type="button"
+                aria-label="Close instrumentation dialog"
+                onClick={() => setShowTechModal(false)}
+                className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">

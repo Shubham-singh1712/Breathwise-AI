@@ -43,6 +43,13 @@ export function IndiaCityIntelligenceSection({
 }: IndiaCityIntelligenceProps = {}) {
   const [cities, setCities] = useState<CityRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [providerError, setProviderError] = useState<string | null>(null);
+  const [providerMeta, setProviderMeta] = useState<{
+    providerStatus?: string;
+    cacheStatus?: string;
+    availableCount?: number;
+    targetCount?: number;
+  } | null>(null);
   const [isSearchingCity, setIsSearchingCity] = useState(false);
   const [cityLookupError, setCityLookupError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -52,24 +59,43 @@ export function IndiaCityIntelligenceSection({
   const [selectedStationId, setSelectedStationId] = useState<string | null>(null);
   const [comparedCities, setComparedCities] = useState<string[]>(['Delhi', 'Ludhiana', 'Bhubaneswar']);
   const lastHintAppliedRef = React.useRef<string | undefined>(undefined);
+  const loadAbortRef = React.useRef<AbortController | null>(null);
 
-  const loadCities = async () => {
+  const loadCities = async (forceRefresh: boolean = false) => {
+    loadAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
     setIsLoading(true);
+    setProviderError(null);
     try {
-      const response = await fetch('/api/air-quality/cities');
+      const url = forceRefresh ? '/api/air-quality/cities?refresh=true' : '/api/air-quality/cities';
+      const response = await fetch(url, { signal: controller.signal });
+      const body = await response.json().catch(() => ({}));
+      if (controller.signal.aborted) return;
+
       if (!response.ok) {
-        setCities([]);
+        setProviderError(
+          typeof body.error === 'string'
+            ? body.error
+            : `CPCB provider unavailable (HTTP ${response.status}).`
+        );
+        setCities(Array.isArray(body.data) ? body.data : []);
+        setProviderMeta(body.meta ?? null);
         return;
       }
-      const body = await response.json();
       setCities(Array.isArray(body.data) ? body.data : []);
+      setProviderMeta(body.meta ?? null);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setProviderError('Unable to reach the CPCB air-quality service.');
     } finally {
-      setIsLoading(false);
+      if (!controller.signal.aborted) setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    void loadCities();
+    void loadCities(false);
+    return () => loadAbortRef.current?.abort();
   }, []);
 
   useEffect(() => {
@@ -221,7 +247,7 @@ export function IndiaCityIntelligenceSection({
           </div>
           <button
             type="button"
-            onClick={() => void loadCities()}
+            onClick={() => void loadCities(true)}
             disabled={isLoading}
             className="inline-flex items-center gap-2 rounded-xl border border-[#F0EFE6]/10 bg-[#0B1420] px-4 py-2 text-xs font-semibold text-[#F0EFE6]"
           >
@@ -229,6 +255,19 @@ export function IndiaCityIntelligenceSection({
             Refresh
           </button>
         </div>
+
+        {(providerError || (providerMeta && providerMeta.providerStatus !== 'live')) && (
+          <div
+            role="status"
+            className="mt-4 rounded-2xl border border-amber-500/30 bg-amber-950/30 px-4 py-3 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2"
+          >
+            <span>
+              {providerError
+                ? `Provider Alert: ${providerError}`
+                : `CPCB status: ${providerMeta?.providerStatus ?? 'partial'} (${providerMeta?.availableCount ?? 0}/${providerMeta?.targetCount ?? 0} cities with validated NAQI, cache: ${providerMeta?.cacheStatus ?? 'fresh'}).`}
+            </span>
+          </div>
+        )}
       </section>
 
       <section className="grid grid-cols-1 gap-3 rounded-3xl border border-[#F0EFE6]/10 bg-[#0B1420]/70 p-4 sm:grid-cols-[1fr_180px_180px]">
@@ -329,6 +368,14 @@ export function IndiaCityIntelligenceSection({
             />
           )}
 
+          <div className="sr-only" aria-live="polite">
+            Showing {visibleCities.length} Indian cities. Active city: {selectedCityName}
+            {activeStation?.aqiValue !== null && activeStation?.aqiValue !== undefined
+              ? `, AQI ${activeStation.aqiValue} (${activeStation.aqiCategory ?? 'Unknown'})`
+              : ''}
+            .
+          </div>
+
           <section className="overflow-hidden rounded-3xl border border-[#F0EFE6]/10 bg-[#0B1420]/70">
             <div className="hidden grid-cols-[1.1fr_1fr_100px_1fr_120px_74px] gap-3 border-b border-[#F0EFE6]/10 px-5 py-3 text-[10px] font-mono uppercase tracking-wider text-[#9BAF9C] md:grid">
               <span>City / state</span>
@@ -340,49 +387,55 @@ export function IndiaCityIntelligenceSection({
             </div>
             {visibleCities.map((city) => {
               const station = city.representativeStation;
+              const isSelected = selectedCityName === city.city;
+              const isCompared = comparedCities.includes(city.city);
               return (
-                <button
-                  type="button"
+                <div
                   key={`${city.state}-${city.city}`}
-                  onClick={() => setSelectedCityName(city.city)}
-                  className={`grid w-full grid-cols-1 gap-3 border-b border-[#F0EFE6]/10 px-5 py-4 text-left transition last:border-b-0 md:grid-cols-[1.1fr_1fr_100px_1fr_120px_74px] ${
-                    selectedCityName === city.city ? 'bg-[#10231D]/70' : 'hover:bg-[#10231D]/35'
+                  className={`grid w-full grid-cols-1 items-center gap-3 border-b border-[#F0EFE6]/10 px-5 py-4 text-left transition last:border-b-0 md:grid-cols-[1fr_74px] ${
+                    isSelected ? 'bg-[#10231D]/70' : 'hover:bg-[#10231D]/35'
                   }`}
                 >
-                  <div>
-                    <div className="font-serif font-bold text-[#F0EFE6]">{city.city}</div>
-                    <div className="mt-1 text-xs text-[#9BAF9C]">{city.state}</div>
-                  </div>
-                  <div className="min-w-0 text-xs text-[#F0EFE6]">
-                    {station ? station.stationName : 'No validated station'}
-                  </div>
-                  <div className="font-mono text-xl font-bold text-[#F0EFE6]">
-                    {station?.aqiValue ?? '—'}
-                  </div>
-                  <div className="text-xs text-[#9BAF9C]">
-                    {station?.dominantPollutant ?? 'Unavailable'}
-                  </div>
-                  <div className="text-xs text-[#9BAF9C]">
-                    {station?.observationTimestamp && station.observationTimestamp !== 'unknown'
-                      ? new Date(station.observationTimestamp).toLocaleString()
-                      : 'Unknown'}
-                  </div>
-                  <div
+                  <button
+                    type="button"
+                    onClick={() => handleSelectCity(city.city)}
+                    aria-pressed={isSelected}
+                    className="grid w-full grid-cols-1 gap-3 text-left md:grid-cols-[1.1fr_1fr_100px_1fr_120px]"
+                  >
+                    <div>
+                      <div className="font-serif font-bold text-[#F0EFE6]">{city.city}</div>
+                      <div className="mt-1 text-xs text-[#9BAF9C]">{city.state}</div>
+                    </div>
+                    <div className="min-w-0 text-xs text-[#F0EFE6]">
+                      {station ? station.stationName : 'No validated station'}
+                    </div>
+                    <div className="font-mono text-xl font-bold text-[#F0EFE6]">
+                      {station?.aqiValue ?? '—'}
+                    </div>
+                    <div className="text-xs text-[#9BAF9C]">
+                      {station?.dominantPollutant ?? 'Unavailable'}
+                    </div>
+                    <div className="text-xs text-[#9BAF9C]">
+                      {station?.observationTimestamp && station.observationTimestamp !== 'unknown'
+                        ? new Date(station.observationTimestamp).toLocaleString()
+                        : 'Unknown'}
+                    </div>
+                  </button>
+                  <button
+                    type="button"
                     role="checkbox"
-                    aria-checked={comparedCities.includes(city.city)}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      toggleCompare(city.city);
-                    }}
-                    className={`flex h-7 w-7 items-center justify-center rounded-lg border ${
-                      comparedCities.includes(city.city)
+                    aria-checked={isCompared}
+                    aria-label={`Compare ${city.city}`}
+                    onClick={() => toggleCompare(city.city)}
+                    className={`flex h-7 w-7 items-center justify-center rounded-lg border text-xs text-white ${
+                      isCompared
                         ? 'border-[#477B60] bg-[#477B60]'
-                        : 'border-[#F0EFE6]/15'
+                        : 'border-[#F0EFE6]/15 hover:border-[#477B60]/50'
                     }`}
                   >
-                    {comparedCities.includes(city.city) ? '✓' : ''}
-                  </div>
-                </button>
+                    {isCompared ? '✓' : ''}
+                  </button>
+                </div>
               );
             })}
           </section>

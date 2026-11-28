@@ -222,7 +222,7 @@ export function LandingSection({
   };
 
   return (
-    <div className="relative text-[#F0EFE6] min-h-[calc(100vh-80px)] space-y-24 sm:space-y-32 animate-in fade-in duration-700">
+    <div className="relative overflow-x-hidden text-[#F0EFE6] min-h-[calc(100vh-80px)] animate-in fade-in duration-700">
       {/* Deep Atmospheric Background Vignette */}
       <div className="absolute -top-32 -left-32 w-[650px] h-[650px] rounded-full bg-[#10231D]/25 blur-[140px] pointer-events-none" />
       <div className="absolute top-1/4 -right-32 w-[600px] h-[600px] rounded-full bg-[#0B1420]/40 blur-[150px] pointer-events-none" />
@@ -230,7 +230,7 @@ export function LandingSection({
       {/* =========================================================================
           HERO SECTION — EDITORIAL CINEMATIC EARTH-AT-NIGHT EXPERIENCE
           ========================================================================= */}
-      <section className="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-start pt-12 sm:pt-14">
+      <section className="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10 items-center pt-4 sm:pt-6">
         {/* LEFT COLUMN: Editorial Typography, Vision, Actions */}
         <div className="order-2 md:order-1 md:col-span-6 space-y-6 lg:space-y-8">
 
@@ -329,7 +329,7 @@ export function LandingSection({
       {/* =========================================================================
           SECTION 2: VERIFIED CPCB MONITORING STATIONS MATRIX
           ========================================================================= */}
-      <section className="space-y-6 pt-8 border-t border-[#F0EFE6]/10">
+      <section className="space-y-6 mt-16 sm:mt-20 pt-8 border-t border-[#F0EFE6]/10">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <div className="text-xs font-mono font-semibold uppercase tracking-widest text-[#9BAF9C] mb-1">

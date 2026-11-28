@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint src test playwright.config.ts",
     "test": "node --experimental-strip-types --test test/**/*.test.ts",
+    "test:coverage": "node --experimental-strip-types --experimental-test-coverage --test test/**/*.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

@@ -122,7 +122,7 @@ export function IndiaCityCardsStrip({
 
       <div
         ref={stripRef}
-        className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-thin"
+        className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory no-scrollbar"
       >
         {cities.map((city) => {
           const isActive = city.city === selectedCityName;

@@ -567,15 +567,27 @@ export function CinematicEarthNightGlobe({
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(container);
 
-    // 10. Animation Loop & Screen Projection
+    // 10. Animation Loop & Screen Projection (with visibility pause & throttled DOM projection)
     const tempVec = new THREE.Vector3();
+    const toCamVec = new THREE.Vector3();
+    const normalVec = new THREE.Vector3();
+    let isInViewport = true;
+    let isTabVisible = typeof document === 'undefined' ? true : !document.hidden;
+    let lastProjectionMs = 0;
 
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+    const scheduleFrame = () => {
+      if (isInViewport && isTabVisible && reqAnimRef.current === null) {
+        reqAnimRef.current = requestAnimationFrame(animate);
+      }
+    };
+
     const animate = () => {
-      reqAnimRef.current = requestAnimationFrame(animate);
+      reqAnimRef.current = null;
+      if (!isInViewport || !isTabVisible) return;
 
       // Independent slow cloud drift
       if (!prefersReducedMotion) {
@@ -593,43 +605,85 @@ export function CinematicEarthNightGlobe({
         earthGroup.rotation.x = Math.max(-0.6, Math.min(0.6, earthGroup.rotation.x));
       }
 
-      // Project station 3D locations to 2D screen coordinates
-      const w = container.clientWidth;
-      const h = container.clientHeight;
-      const newProjected: ProjectedStation[] = [];
+      const now = performance.now();
+      if (now - lastProjectionMs >= 80 || dragRef.current.isDragging) {
+        lastProjectionMs = now;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        const newProjected: ProjectedStation[] = [];
 
-      stations.forEach((station) => {
-        const localPos = latLngToVector3(station.lat, station.lng, GLOBE_RADIUS * 1.01);
-        tempVec.copy(localPos).applyMatrix4(earthGroup.matrixWorld);
+        stations.forEach((station) => {
+          const localPos = latLngToVector3(station.lat, station.lng, GLOBE_RADIUS * 1.01);
+          tempVec.copy(localPos).applyMatrix4(earthGroup.matrixWorld);
 
-        // Check if facing camera
-        const toCam = camera.position.clone().sub(tempVec).normalize();
-        const normal = tempVec.clone().normalize();
-        const dot = normal.dot(toCam);
-        const visible = dot > 0.08;
+          toCamVec.copy(camera.position).sub(tempVec).normalize();
+          normalVec.copy(tempVec).normalize();
+          const dot = normalVec.dot(toCamVec);
+          const visible = dot > 0.08;
 
-        tempVec.project(camera);
-        const x = ((tempVec.x + 1) / 2) * w;
-        const y = ((-tempVec.y + 1) / 2) * h;
+          tempVec.project(camera);
+          const x = ((tempVec.x + 1) / 2) * w;
+          const y = ((-tempVec.y + 1) / 2) * h;
 
-        newProjected.push({
-          station,
-          x,
-          y,
-          visible,
-          scale: Math.max(0.75, Math.min(1.05, dot * 1.1)),
+          newProjected.push({
+            station,
+            x,
+            y,
+            visible,
+            scale: Math.max(0.75, Math.min(1.05, dot * 1.1)),
+          });
         });
-      });
 
-      setProjectedStations(newProjected);
+        setProjectedStations(newProjected);
+      }
+
       renderer.render(scene, camera);
+      scheduleFrame();
     };
 
-    animate();
+    const intersectionObserver =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              isInViewport = entries[0]?.isIntersecting ?? true;
+              if (isInViewport) {
+                scheduleFrame();
+              } else if (reqAnimRef.current !== null) {
+                cancelAnimationFrame(reqAnimRef.current);
+                reqAnimRef.current = null;
+              }
+            },
+            { threshold: 0.05 }
+          )
+        : null;
+    intersectionObserver?.observe(container);
+
+    const handleVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      if (isTabVisible) {
+        scheduleFrame();
+      } else if (reqAnimRef.current !== null) {
+        cancelAnimationFrame(reqAnimRef.current);
+        reqAnimRef.current = null;
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    reqAnimRef.current = null;
+    scheduleFrame();
 
     return () => {
-      if (reqAnimRef.current) cancelAnimationFrame(reqAnimRef.current);
+      if (reqAnimRef.current !== null) {
+        cancelAnimationFrame(reqAnimRef.current);
+        reqAnimRef.current = null;
+      }
+      intersectionObserver?.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       resizeObserver.disconnect();
+      graticuleGroup.traverse((obj) => {
+        if (obj instanceof THREE.Line) obj.geometry.dispose();
+      });
+      graticuleMat.dispose();
       renderer.dispose();
       earthGeo.dispose();
       earthShaderMat.dispose();
@@ -937,85 +991,6 @@ export function CinematicEarthNightGlobe({
         </div>
       )}
 
-      {/* =========================================================================
-          MODE SWITCHER & DEV DEBUG BAR (Bottom center)
-          ========================================================================= */}
-      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5">
-        <div className="flex items-center p-1 rounded-full bg-[#080D12]/92 border border-[#F0EFE6]/15 backdrop-blur-md shadow-2xl text-[11px] font-semibold text-[#9BAF9C]">
-          <button
-            type="button"
-            onClick={() => setViewMode('night')}
-            className={`px-3.5 py-1 rounded-full transition-all ${
-              viewMode === 'night'
-                ? 'bg-[#10231D] text-[#F0EFE6] font-bold border border-[#477B60]/40 shadow-md shadow-[#477B60]/20'
-                : 'hover:text-[#F0EFE6]'
-            }`}
-          >
-            EARTH AT NIGHT
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('radar')}
-            className={`px-3.5 py-1 rounded-full transition-all ${
-              viewMode === 'radar'
-                ? 'bg-[#10231D] text-[#F0EFE6] font-bold border border-[#477B60]/40 shadow-md shadow-[#477B60]/20'
-                : 'hover:text-[#F0EFE6]'
-            }`}
-          >
-            CPCB SATELLITE RADAR
-          </button>
-        </div>
-
-        {/* Development Layer & Shader Debugger (Hidden in production) */}
-        {process.env.NODE_ENV !== 'production' && (
-          <div className="flex flex-wrap items-center justify-center gap-1 p-0.5 rounded-lg bg-black/80 border border-white/10 text-[9px] font-mono text-slate-400">
-            <span className="px-1.5 text-slate-500 uppercase tracking-wider">Layers:</span>
-            {[
-              { id: 0, label: 'Final', activeClass: 'bg-emerald-600 text-white font-bold' },
-              { id: 1, label: 'Surface', activeClass: 'bg-blue-600 text-white font-bold' },
-              { id: 2, label: 'Night', activeClass: 'bg-amber-600 text-white font-bold' },
-              { id: 3, label: 'Clouds', activeClass: 'bg-slate-600 text-white font-bold' },
-              { id: 4, label: 'Surface+Night', activeClass: 'bg-indigo-600 text-white font-bold' },
-              { id: 5, label: 'Surface+Clouds', activeClass: 'bg-cyan-600 text-white font-bold' },
-              { id: 6, label: 'Night+Clouds', activeClass: 'bg-orange-600 text-white font-bold' },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setDebugShaderMode(item.id)}
-                className={`px-2 py-0.5 rounded ${
-                  debugShaderMode === item.id ? item.activeClass : 'hover:text-white'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* =========================================================================
-          ZOOM & INTERACTION INDICATOR (Bottom right: Zoom - +)
-          ========================================================================= */}
-      <div className="absolute bottom-2 right-2 z-30 flex items-center gap-1.5 text-xs text-[#9BAF9C] font-mono">
-        <span className="hidden sm:inline text-[11px]">Zoom</span>
-        <button
-          type="button"
-          onClick={() => handleZoom(0.5)}
-          className="w-6 h-6 rounded-lg bg-[#0B1420]/90 hover:bg-[#122033] text-[#F0EFE6] flex items-center justify-center border border-[#F0EFE6]/10 transition"
-          title="Zoom out"
-        >
-          <Minus className="w-3 h-3" />
-        </button>
-        <button
-          type="button"
-          onClick={() => handleZoom(-0.5)}
-          className="w-6 h-6 rounded-lg bg-[#0B1420]/90 hover:bg-[#122033] text-[#F0EFE6] flex items-center justify-center border border-[#F0EFE6]/10 transition"
-          title="Zoom in"
-        >
-          <Plus className="w-3 h-3" />
-        </button>
-      </div>
     </div>
   );
 }

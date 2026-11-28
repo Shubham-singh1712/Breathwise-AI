@@ -23,12 +23,14 @@ export const INDIA_CITY_TARGETS = [
 
 const QuerySchema = z.object({
   cities: z.string().max(1000).optional(),
+  refresh: z.enum(['true', 'false']).optional(),
 });
 
 export async function GET(request: NextRequest) {
   const searchParams = new URL(request.url).searchParams;
   const parsed = QuerySchema.safeParse({
     cities: searchParams.get('cities') || undefined,
+    refresh: searchParams.get('refresh') || undefined,
   });
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid city query' }, { status: 400 });
@@ -45,47 +47,116 @@ export async function GET(request: NextRequest) {
       )
     : [...INDIA_CITY_TARGETS];
 
-  let groupedResults: Array<{ city: string; state: string; stations: CpcbStationObservation[] }> = [];
+  const cacheKey = `provider:data-gov-in:cpcb:cities:${targets.map((target) => target.city).join(',')}`;
+  if (parsed.data.refresh === 'true') {
+    envCache.invalidate(cacheKey);
+  }
+
+  let groupedResults: Array<{
+    city: string;
+    state: string;
+    stations: CpcbStationObservation[];
+    discoveredCount?: number;
+    unavailableReason?: string;
+    providerError?: boolean;
+  }> = [];
+  let cacheStatus: 'fresh' | 'cached' | 'stale_fallback' = 'fresh';
+  let providerErrorMessage: string | null = null;
+
   try {
     const cached = await envCache.getOrFetch(
-      `provider:data-gov-in:cpcb:cities:${targets.map((target) => target.city).join(',')}`,
+      cacheKey,
       () => cpcbProvider.fetchStationsByCities(targets),
       30 * 60,
       2 * 60 * 60
     );
     groupedResults = cached.data;
+    cacheStatus = cached.fromCache ? (cached.isStale ? 'stale_fallback' : 'cached') : 'fresh';
+    if (groupedResults.every((r) => r.stations.every((s) => s.aqiValue === null))) {
+      envCache.invalidate(cacheKey);
+    }
   } catch (error) {
-    groupedResults = targets.map((target) => ({
-      city: target.city,
-      state: target.state,
-      stations: [],
-    }));
+    providerErrorMessage =
+      error instanceof Error ? error.message : 'CPCB provider is currently unavailable.';
+    console.error('[api/air-quality/cities] Provider failure:', providerErrorMessage);
+    return NextResponse.json(
+      {
+        error: providerErrorMessage,
+        data: targets.map((target) => ({
+          city: target.city,
+          state: target.state,
+          available: false,
+          status: 'provider_unavailable',
+          representativeStation: null,
+          stationCount: 0,
+          allStations: [],
+          unavailableReason: providerErrorMessage,
+        })),
+        meta: {
+          provider: 'data.gov.in/CPCB',
+          providerStatus: 'unavailable',
+          cacheStatus: 'none',
+          targetCount: targets.length,
+          availableCount: 0,
+        },
+      },
+      { status: 503 }
+    );
   }
 
   const results = groupedResults.map((result) => {
-    const validStations = result.stations;
-    const representative = validStations[0] ?? null;
+    const validStations = result.stations.filter((s) => s.aqiValue !== null);
+    const representative = validStations[0] ?? result.stations[0] ?? null;
+    const hasValidAqi = validStations.length > 0;
+    const discovered = result.discoveredCount ?? result.stations.length;
+    const status = hasValidAqi
+      ? cacheStatus === 'stale_fallback'
+        ? 'stale'
+        : cacheStatus === 'cached'
+          ? 'cached'
+          : 'live_validated'
+      : result.providerError
+        ? 'provider_unavailable'
+        : discovered > 0
+          ? 'no_valid_observation'
+          : 'no_station_discovered';
+
     return {
       city: result.city,
       state: result.state,
-      available: representative !== null,
+      available: hasValidAqi,
+      status,
       representativeStation: representative,
-      stationCount: validStations.length,
-      allStations: validStations,
-      ...(representative ? {} : {
-        unavailableReason:
-          'CPCB provider did not return a validated station observation for this city',
-      }),
+      stationCount: result.stations.length,
+      discoveredCount: discovered,
+      allStations: result.stations,
+      ...(hasValidAqi
+        ? {}
+        : {
+            unavailableReason:
+              result.unavailableReason ||
+              'CPCB provider did not return a validated station observation for this city',
+          }),
     };
   });
+
+  const availableCount = results.filter((result) => result.available).length;
+  const providerStatus =
+    availableCount === targets.length
+      ? 'live'
+      : availableCount > 0
+        ? 'partial'
+        : 'degraded';
 
   return NextResponse.json({
     data: results,
     meta: {
       provider: 'data.gov.in/CPCB',
+      providerStatus,
+      cacheStatus,
       measurementType: 'cpcb_methodology_calculated',
       targetCount: targets.length,
-      availableCount: results.filter((result) => result.available).length,
+      availableCount,
       representativeRule:
         'City rows use the available station with the highest calculated AQI for comparison; they do not represent a city-wide average.',
     },
