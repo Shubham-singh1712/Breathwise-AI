@@ -1,0 +1,33 @@
+
+<!DOCTYPE html>
+<html>
+<body>
+<canvas id="c"></canvas>
+<script>
+const img = new Image();
+img.onload = () => {
+  const c = document.getElementById('c');
+  c.width = img.width;
+  c.height = img.height;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, 0, 0);
+  // India bbox: X [2821, 3163], Y [614, 932]
+  const idata = ctx.getImageData(2821, 614, 342, 318).data;
+  let maxV = 0, count10 = 0, count50 = 0, count100 = 0;
+  for (let i = 0; i < idata.length; i += 4) {
+    const v = Math.max(idata[i], idata[i+1], idata[i+2]);
+    if (v > maxV) maxV = v;
+    if (v > 10) count10++;
+    if (v > 50) count50++;
+    if (v > 100) count100++;
+  }
+  const result = { width: img.width, height: img.height, maxV, count10, count50, count100, total: 342*318 };
+  const d = document.createElement('div');
+  d.id = 'result';
+  d.textContent = JSON.stringify(result);
+  document.body.appendChild(d);
+};
+img.src = '/textures/earth-night.jpg';
+</script>
+</body>
+</html>

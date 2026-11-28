@@ -168,3 +168,4 @@ export class AirQualityProvider {
 }
 
 export const airQualityProvider = new AirQualityProvider();
+

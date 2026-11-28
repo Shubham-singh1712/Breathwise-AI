@@ -1,20 +1,20 @@
+
 'use client';
 
 import React, { useState } from 'react';
-import { AirQualityData, IndoorAdviceItem, IndoorVentilationWindow } from '@/lib/types';
+import { AirQualityData, IndoorVentilationWindow } from '@/lib/types';
 import { INDOOR_ADVICE_DATABASE } from '@/lib/mock-data';
-import { 
-  Home, 
-  Wind, 
-  Clock, 
-  AlertCircle, 
-  CheckCircle2, 
-  Gauge, 
-  Sparkles, 
-  ShieldAlert, 
-  Flame, 
-  Flower2, 
-  SunMedium 
+import {
+  Home,
+  Wind,
+  Clock,
+  AlertCircle,
+  CheckCircle2,
+  Gauge,
+  Sparkles,
+  ShieldAlert,
+  SunMedium,
+  ArrowRight
 } from 'lucide-react';
 import { useProfile } from '../profile/ProfileContext';
 
@@ -68,20 +68,23 @@ export function IndoorQualitySection({ airQuality, onAskAIWithPrompt }: IndoorQu
   });
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      {/* Top Banner */}
-      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 shadow-sm">
+    <div className="space-y-8 animate-in fade-in duration-300 max-w-6xl mx-auto text-white">
+      {/* Header Banner */}
+      <div className="bg-[#0e1633]/85 border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300">
+            <div className="p-3.5 rounded-2xl bg-blue-600/20 text-blue-400 border border-blue-500/30">
               <Home className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-50">
-                Indoor Air Quality & Sanctuary Management
+              <span className="text-xs font-semibold uppercase tracking-wider text-blue-400 font-mono">
+                Indoor Sanctuary Protocol
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-bold text-white font-sans tracking-tight">
+                Indoor Air Quality & Micro-Ventilation
               </h1>
-              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
-                Evidence-based protocols to maintain clean indoor air (&lt;15 µg/m³ PM2.5) while preventing CO2 buildup.
+              <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+                Estimate ventilation timing from outdoor conditions; indoor PM2.5 and CO2 values are not measured without a compatible sensor.
               </p>
             </div>
           </div>
@@ -89,7 +92,7 @@ export function IndoorQualitySection({ airQuality, onAskAIWithPrompt }: IndoorQu
           <div className="flex items-center gap-2">
             <button
               onClick={() => onAskAIWithPrompt('How do I build an effective DIY air purifier or optimize my HEPA filter placement in the bedroom?')}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-sm"
+              className="flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-2xl bg-blue-600 hover:bg-blue-500 text-white transition shadow-md shadow-blue-500/30"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Ask AI Purifier Guidance</span>
@@ -97,74 +100,72 @@ export function IndoorQualitySection({ airQuality, onAskAIWithPrompt }: IndoorQu
           </div>
         </div>
 
-        {/* Clear Sensor Telemetry Distinction Banner */}
-        <div className="mt-4 p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-800/60 flex items-start gap-2.5 text-xs text-blue-900 dark:text-blue-200">
-          <Gauge className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-          <div>
+        {/* Scientific Rigor / Sensor Distinction */}
+        <div className="mt-5 p-4 rounded-2xl bg-[#121c40]/80 border border-blue-500/20 flex items-start gap-3 text-xs text-slate-200">
+          <Gauge className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+          <div className="leading-relaxed">
             <strong>Scientific Rigor Guarantee:</strong> We explicitly distinguish between <em>universal physical principles</em> (such as diurnal thermal boundary ventilation cycles) and recommendations that <em>strictly require in-home sensor telemetry</em> (such as optical PM2.5 laser counters or NDIR CO2 monitors). Look for the <strong>Sensor-Dependent</strong> badge below.
           </div>
         </div>
       </div>
 
       {/* Diurnal Micro-Ventilation Timetable */}
-      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-100 dark:border-zinc-800 pb-3">
-          <div className="flex items-center gap-2">
-            <SunMedium className="w-5 h-5 text-amber-500" />
-            <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-              Diurnal Micro-Ventilation Schedule (Winter Thermal Inversion Pattern)
+      <div className="bg-[#0e1633]/80 border border-white/10 rounded-3xl p-6 sm:p-7 shadow-2xl space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-4">
+          <div className="flex items-center gap-2.5">
+            <SunMedium className="w-5 h-5 text-amber-400" />
+            <h2 className="text-base sm:text-lg font-bold text-white font-sans">
+              Diurnal Micro-Ventilation Windows (Thermal Inversion Cycle)
             </h2>
           </div>
-          <span className="text-xs text-zinc-500">
-            Current Outdoor AQI: <strong>{airQuality.aqi}</strong>
+          <span className="text-xs text-slate-400">
+            Current Outdoor AQI: <strong className="text-white">{airQuality.aqi}</strong>
           </span>
         </div>
 
-        <p className="text-xs text-zinc-600 dark:text-zinc-400">
-          During winter inversions, opening windows at the wrong time floods your living space with toxic combustion aerosols. If indoor air feels stale or CO2 exceeds 1,200 ppm, strictly limit cross-ventilation to the <strong>Midday Convective Window</strong>.
+        <p className="text-xs text-slate-300 leading-relaxed">
+          During winter thermal inversions, opening windows in early morning floods your living space with toxic combustion aerosols trapped near ground level. If indoor air feels stale or CO2 climbs, strictly limit cross-ventilation to the <strong>Midday Convective Mixing Window</strong>.
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-2">
           {ventilationSchedule.map((slot, sIdx) => {
             const isRec = slot.suitability === 'recommended';
             const isCaution = slot.suitability === 'caution';
             return (
               <div
                 key={sIdx}
-                className={`rounded-xl p-3.5 border flex flex-col justify-between transition-all ${
-                  isRec
-                    ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800'
+                className={`rounded-2xl p-4 border flex flex-col justify-between transition-all ${isRec
+                    ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-100'
                     : isCaution
-                    ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800'
-                    : 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800'
-                }`}
+                      ? 'bg-amber-950/40 border-amber-500/40 text-amber-100'
+                      : 'bg-rose-950/40 border-rose-500/40 text-rose-100'
+                  }`}
               >
                 <div>
                   <div className="flex items-center justify-between text-xs font-mono font-bold">
-                    <span className="text-zinc-900 dark:text-zinc-100">{slot.timeSlot}</span>
+                    <span>{slot.timeSlot}</span>
                   </div>
 
-                  <div className="mt-2">
+                  <div className="mt-2.5">
                     <span
-                      className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full inline-block ${
-                        isRec
-                          ? 'bg-emerald-200 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-200'
+                      className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full inline-block ${isRec
+                          ? 'bg-emerald-500 text-slate-950'
                           : isCaution
-                          ? 'bg-amber-200 text-amber-900 dark:bg-amber-900 dark:text-amber-200'
-                          : 'bg-rose-200 text-rose-900 dark:bg-rose-900 dark:text-rose-200'
-                      }`}
+                            ? 'bg-amber-500 text-slate-950'
+                            : 'bg-rose-500 text-white'
+                        }`}
                     >
-                      {slot.suitability === 'recommended' ? '✓ Micro-Flush (10m)' : slot.suitability === 'caution' ? 'Caution' : '✗ Keep Windows Sealed'}
+                      {slot.suitability === 'recommended' ? '✓ Micro-Flush (10m)' : slot.suitability === 'caution' ? 'Caution' : '✗ Keep Sealed'}
                     </span>
                   </div>
 
-                  <p className="mt-2 text-[11px] text-zinc-600 dark:text-zinc-400 leading-snug">
+                  <p className="mt-2.5 text-[11px] text-slate-300 leading-snug">
                     {slot.reason}
                   </p>
                 </div>
 
-                <div className="mt-3 pt-2 border-t border-zinc-200/50 dark:border-zinc-800 text-[10px] text-zinc-500 font-mono">
-                  Est. Outdoor AQI: ~{slot.estimatedOutdoorAqi}
+                <div className="mt-3 pt-2 border-t border-white/10 text-[10px] text-slate-400 font-mono">
+                  Estimated outdoor-AQI proxy: ~{slot.estimatedOutdoorAqi} — not a measured indoor reading
                 </div>
               </div>
             );
@@ -173,34 +174,31 @@ export function IndoorQualitySection({ airQuality, onAskAIWithPrompt }: IndoorQu
       </div>
 
       {/* Advice Filters */}
-      <div className="flex items-center gap-2 overflow-x-auto text-xs pb-1">
+      <div className="flex items-center gap-2 overflow-x-auto text-xs pb-1 no-scrollbar">
         <button
           onClick={() => setFilterType('all')}
-          className={`px-3 py-1.5 rounded-xl font-medium transition ${
-            filterType === 'all'
-              ? 'bg-emerald-600 text-white'
-              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
-          }`}
+          className={`px-4 py-2 rounded-2xl font-semibold transition ${filterType === 'all'
+              ? 'bg-blue-600 text-white shadow-md'
+              : 'bg-[#121c40] text-slate-300 hover:bg-[#182658] border border-white/10'
+            }`}
         >
           All Guidance ({INDOOR_ADVICE_DATABASE.length})
         </button>
         <button
           onClick={() => setFilterType('sensor-dependent')}
-          className={`px-3 py-1.5 rounded-xl font-medium transition ${
-            filterType === 'sensor-dependent'
-              ? 'bg-blue-600 text-white'
-              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
-          }`}
+          className={`px-4 py-2 rounded-2xl font-semibold transition ${filterType === 'sensor-dependent'
+              ? 'bg-blue-600 text-white shadow-md'
+              : 'bg-[#121c40] text-slate-300 hover:bg-[#182658] border border-white/10'
+            }`}
         >
           Sensor-Dependent Advice Only
         </button>
         <button
           onClick={() => setFilterType('general')}
-          className={`px-3 py-1.5 rounded-xl font-medium transition ${
-            filterType === 'general'
-              ? 'bg-emerald-600 text-white'
-              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
-          }`}
+          className={`px-4 py-2 rounded-2xl font-semibold transition ${filterType === 'general'
+              ? 'bg-blue-600 text-white shadow-md'
+              : 'bg-[#121c40] text-slate-300 hover:bg-[#182658] border border-white/10'
+            }`}
         >
           General Physical Principles
         </button>
@@ -211,55 +209,53 @@ export function IndoorQualitySection({ airQuality, onAskAIWithPrompt }: IndoorQu
         {filteredAdvice.map((item) => (
           <div
             key={item.id}
-            className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-sm flex flex-col justify-between transition-all hover:border-emerald-500/40"
+            className="rounded-3xl border border-white/10 bg-[#0e1633]/85 p-6 shadow-2xl flex flex-col justify-between transition-all hover:border-blue-500/30"
           >
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs uppercase font-mono font-bold tracking-wider text-zinc-400">
+                <span className="text-[11px] uppercase font-mono font-bold tracking-wider text-slate-400">
                   {item.type.replace('_', ' ')}
                 </span>
                 {item.sensorDependent ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 rounded-full border border-blue-200 dark:border-blue-800">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-300 bg-cyan-950/60 px-2.5 py-0.5 rounded-full border border-cyan-800">
                     <Gauge className="w-3 h-3" /> Sensor-Dependent
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
-                    <CheckCircle2 className="w-3 h-3" /> General Physical Principle
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300 bg-emerald-950/60 px-2.5 py-0.5 rounded-full border border-emerald-800">
+                    <CheckCircle2 className="w-3 h-3" /> Physical Principle
                   </span>
                 )}
               </div>
 
               <div>
-                <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
+                <h3 className="text-base sm:text-lg font-bold text-white font-sans">
                   {item.title}
                 </h3>
-                <p className="mt-1.5 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                <p className="mt-1.5 text-xs text-slate-300 leading-relaxed">
                   {item.guidance}
                 </p>
               </div>
 
-              {/* Sensor Requirement Specification */}
               {item.sensorDependent && item.sensorRequirement && (
-                <div className="p-2.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/60 text-xs text-blue-900 dark:text-blue-200 space-y-1">
-                  <div className="font-semibold flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5 text-blue-600" />
-                    Required Measurement Hardware:
+                <div className="p-3 rounded-2xl bg-[#121c40] border border-cyan-500/30 text-xs text-cyan-200 space-y-1">
+                  <div className="font-semibold flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 text-cyan-400" />
+                    Required Hardware Telemetry:
                   </div>
-                  <div className="text-[11px] text-blue-800 dark:text-blue-300">
+                  <div className="text-[11px] text-cyan-300">
                     {item.sensorRequirement}
                   </div>
                 </div>
               )}
 
-              {/* Actionable Tips */}
               <div className="space-y-1.5 pt-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300 font-mono">
                   Practical Household Protocol:
                 </span>
                 <ul className="space-y-1">
                   {item.tips.map((tip, tIdx) => (
-                    <li key={tIdx} className="text-xs text-zinc-600 dark:text-zinc-300 flex items-start gap-2">
-                      <span className="text-emerald-600 font-bold shrink-0">•</span>
+                    <li key={tIdx} className="text-xs text-slate-300 flex items-start gap-2">
+                      <span className="text-blue-400 font-bold shrink-0">•</span>
                       <span>{tip}</span>
                     </li>
                   ))}
@@ -267,14 +263,14 @@ export function IndoorQualitySection({ airQuality, onAskAIWithPrompt }: IndoorQu
               </div>
             </div>
 
-            <div className="mt-5 pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
-              <span className="text-[11px] text-zinc-400">
-                Pollution Abatement Efficacy: <strong className="text-zinc-700 dark:text-zinc-300">{item.efficacy}</strong>
+            <div className="mt-6 pt-3.5 border-t border-white/10 flex items-center justify-between">
+              <span className="text-[11px] text-slate-400">
+                Pollution Abatement: <strong className="text-white">{item.efficacy}</strong>
               </span>
               <button
                 type="button"
                 onClick={() => onAskAIWithPrompt(`How should I apply the protocol "${item.title}" in my home?`)}
-                className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 flex items-center gap-1"
+                className="text-xs font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1"
               >
                 <span>Ask AI Details</span>
                 <Sparkles className="w-3 h-3" />
@@ -286,4 +282,3 @@ export function IndoorQualitySection({ airQuality, onAskAIWithPrompt }: IndoorQu
     </div>
   );
 }
-

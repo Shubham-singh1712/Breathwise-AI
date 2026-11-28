@@ -64,10 +64,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       data: airQualityData,
     });
-  } catch (error: unknown) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown server error';
+  } catch {
     return NextResponse.json(
-      { error: 'Failed to retrieve environmental telemetry', message: errorMessage },
+      { error: 'Failed to retrieve environmental telemetry' },
       { status: 500 }
     );
   }

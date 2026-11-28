@@ -4,21 +4,24 @@
 
 @layer base {
   :root {
-    --background: #f8fafc;
-    --foreground: #09090b;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --background: #09090b;
-      --foreground: #f8fafc;
-    }
+    --background: #080D12;
+    --foreground: #F0EFE6;
+    --card: #0B1420;
+    --card-foreground: #F0EFE6;
+    --accent-emerald: #477B60;
+    --accent-sage: #9BAF9C;
+    --accent-atmo: #78A8CE;
+    --accent-ivory: #F0EFE6;
   }
 
   body {
-    background-color: var(--background);
-    color: var(--foreground);
+    background-color: #080D12;
+    color: #F0EFE6;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
   }
 
   /* Support reduced-motion accessibility preference */
@@ -35,8 +38,54 @@
 
   /* Accessible focus indicators */
   :focus-visible {
-    outline: 2px solid #10b981;
-    outline-offset: 2px;
+    outline: 2px solid #78A8CE;
+    outline-offset: 3px;
+  }
+
+  /* Editorial typography */
+  h1, h2, h3 {
+    letter-spacing: -0.02em;
   }
 }
 
+@layer utilities {
+  .earth-glass {
+    background: rgba(11, 20, 32, 0.78);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(240, 239, 230, 0.08);
+  }
+
+  .earth-glass-hover {
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .earth-glass-hover:hover {
+    background: rgba(16, 35, 29, 0.85);
+    border-color: rgba(155, 175, 156, 0.3);
+    box-shadow: 0 12px 36px -8px rgba(0, 0, 0, 0.6);
+  }
+
+  .cosmic-glass {
+    background: rgba(11, 20, 32, 0.78);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(240, 239, 230, 0.08);
+  }
+
+  .cosmic-glass-hover {
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .cosmic-glass-hover:hover {
+    background: rgba(18, 32, 51, 0.85);
+    border-color: rgba(120, 168, 206, 0.3);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+  }
+
+  .text-glow-sage {
+    text-shadow: 0 0 18px rgba(155, 175, 156, 0.4);
+  }
+
+  .text-glow-atmo {
+    text-shadow: 0 0 20px rgba(120, 168, 206, 0.45);
+  }
+}

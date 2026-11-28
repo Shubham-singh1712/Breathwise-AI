@@ -29,7 +29,10 @@ export class AirQualityService {
     options: FetchOptions = {}
   ): Promise<AirQualityData> {
     const activeScale: AQIScaleId = options.activeScale || 'in_cpcb';
-    const cacheKey = `env:telemetry:${lat.toFixed(2)}:${lng.toFixed(2)}`;
+    const cacheKey =
+      `provider:open-meteo:telemetry:` +
+      `location:${lat.toFixed(4)}:${lng.toFixed(4)}:` +
+      `scale:${activeScale}:hint:${encodeURIComponent(locationNameHint || 'unknown')}`;
 
     // Try cache unless forceFresh is requested
     if (!options.forceFresh) {

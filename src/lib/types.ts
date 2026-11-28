@@ -1,6 +1,6 @@
 import type { AQIScaleId, ClassificationResult } from './aqi-classification.ts';
 
-export type AQISeverity = 
+export type AQISeverity =
   | 'Good'
   | 'Satisfactory'
   | 'Moderate'
@@ -90,12 +90,7 @@ export interface AirQualityData {
     co: PollutantDetail;
   };
   weather: WeatherData;
-  hourlyForecast: Array<{
-    time: string;
-    aqi: number;
-    pm25: number | null;
-    severity: string;
-  }>;
+  hourlyForecast: Array<{ time: string; aqi: number; pm25: number | null; severity: string }>;
   forecastHourly?: HourlyForecastPoint[];
   dataSource: {
     type: 'live' | 'demonstration';
@@ -137,6 +132,78 @@ export interface UserProfile {
   lastUpdated?: string;
 }
 
+// New types for Phase 4
+/**
+ * Record of a user completing a specific sustainable action.
+ * Only actions that the user explicitly records are stored.
+ */
+export interface UserActionRecord {
+  id: string; // uuid
+  userId: string; // reference to user (could be email or internal id)
+  actionType: 'commute' | 'indoor' | 'routine' | 'community';
+  category: string; // e.g., 'public_transport', 'ventilation', 'tree_planting'
+  timestamp: string; // ISO
+  details: Record<string, any>; // arbitrary JSON with action specifics (distance, mode, etc.)
+}
+
+/**
+ * Reference emission factor for a transport mode.
+ */
+export interface ImpactFactorReference {
+  mode: string; // e.g., 'car', 'bus', 'bicycle', 'walk'
+  unit: 'gCO2e_per_km';
+  value: number; // g CO2e per km
+  sourceUrl: string; // citation
+  retrievedAt: string; // ISO timestamp
+}
+
+/**
+ * Result of an impact calculation for a recorded action.
+ */
+export interface ImpactCalculation {
+  id: string; // uuid
+  actionId: string; // link to UserActionRecord
+  estimatedEmissionAvoidedGrams?: number; // undefined if cannot calculate
+  estimationMethod: 'reference_factor' | 'none';
+  notes: string; // explanation, limitations
+  calculatedAt: string; // ISO
+}
+
+/**
+ * Community initiative definition.
+ */
+export interface CommunityInitiative {
+  id: string; // uuid
+  name: string;
+  description: string;
+  locationArea: string; // e.g., city or region
+  category: 'clean_air' | 'tree_planting' | 'education' | 'ventilation' | string;
+  dateTime?: string; // ISO if scheduled
+  createdByUserId: string;
+  createdAt: string;
+}
+
+/**
+ * Membership linking a user to an initiative.
+ */
+export interface InitiativeMembership {
+  id: string; // uuid
+  initiativeId: string;
+  userId: string;
+  joinedAt: string;
+}
+
+/**
+ * Activity performed within an initiative (e.g., participation record).
+ */
+export interface InitiativeActivity {
+  id: string; // uuid
+  initiativeId: string;
+  userId: string;
+  action: string; // description of what was done
+  timestamp: string;
+}
+
 export interface DailyActionItem {
   id: string;
   category: 'routine' | 'commute' | 'outdoor' | 'household';
@@ -166,6 +233,20 @@ export interface IndoorAdviceItem {
   sensorRequirement?: string;
   efficacy: 'High' | 'Medium' | 'Low';
   tips: string[];
+}
+
+export interface Recommendation {
+  id: string;
+  title: string;
+  category: 'outdoor' | 'commute' | 'indoor' | 'routine' | 'family';
+  description: string;
+  reason: string;
+  recommendedAction: string;
+  priority: 'high' | 'medium' | 'low';
+  timeWindow?: string;
+  environmentalContext: string;
+  limitations?: string;
+  sourceReferences?: string[];
 }
 
 export interface AIChatMessage {

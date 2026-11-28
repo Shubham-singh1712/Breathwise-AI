@@ -3,8 +3,8 @@ import './globals.css';
 import { ProfileProvider } from '@/components/profile/ProfileContext';
 
 export const metadata: Metadata = {
-  title: 'AeroShield — Urban Air Quality & Winter Smog Assistant',
-  description: 'Evidence-based urban air quality navigation, winter smog mitigation, and low-emission lifestyle routines powered by atmospheric telemetry and AI.',
+  title: 'AirIndx — Planetary Air Quality Index & Telemetry Platform',
+  description: 'Global 3D atmospheric telemetry, real-time air quality index monitoring, meteorological inversion modeling, and AI health intelligence.',
 };
 
 export const viewport: Viewport = {
@@ -19,8 +19,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="h-full">
-      <body className="min-h-full flex flex-col font-sans antialiased bg-slate-50 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
+    <html lang="en" className="h-full dark">
+      <body className="min-h-full flex flex-col font-sans antialiased bg-[#060913] text-slate-100">
         <ProfileProvider>
           {children}
         </ProfileProvider>

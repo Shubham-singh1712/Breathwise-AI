@@ -65,3 +65,4 @@ describe('EnvironmentalDataCache', () => {
     assert.equal(cache.get('toDelete'), null);
   });
 });
+

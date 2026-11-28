@@ -25,7 +25,7 @@ export function AQICard({ data, activeScale, onScaleChange }: AQICardProps) {
   const isCpcb = activeScale === 'in_cpcb';
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm transition-all p-6 sm:p-8 space-y-5">
+    <div className="relative overflow-hidden rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-premium transition-all p-6 sm:p-8 space-y-5">
       {/* Subtle ambient tint */}
       <div className={`absolute top-0 right-0 w-96 h-96 bg-gradient-to-br ${colors.gradient} rounded-full blur-3xl pointer-events-none opacity-40`} />
 

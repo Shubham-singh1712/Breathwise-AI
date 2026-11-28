@@ -1,20 +1,20 @@
 'use client';
 
-import React, { useState } from 'react';
-import { AirQualityData, DailyActionItem } from '@/lib/types';
+import React, { useState, useEffect } from 'react';
+import { AirQualityData, DailyActionItem, UserActionRecord } from '@/lib/types';
 import { STANDARD_DAILY_ACTIONS } from '@/lib/mock-data';
 import { 
   CalendarCheck2, 
-  Bike, 
-  Activity, 
-  Home, 
-  Filter, 
   CheckCircle2, 
   AlertTriangle, 
   XCircle, 
   Sparkles, 
-  Leaf, 
-  Shield 
+  Sun,
+  Sunrise,
+  Sunset,
+  Clock,
+  RotateCcw,
+  Filter
 } from 'lucide-react';
 import { useProfile } from '../profile/ProfileContext';
 
@@ -23,214 +23,349 @@ interface ActionPlanSectionProps {
   onAskAIWithPrompt: (question: string) => void;
 }
 
-export function ActionPlanSection({ airQuality, onAskAIWithPrompt }: ActionPlanSectionProps) {
-  const { profile } = useProfile();
-  const [selectedCategory, setSelectedCategory] = useState<'all' | 'commute' | 'routine' | 'outdoor' | 'household'>('all');
+const ACTION_COMPLETION_STORAGE_KEY = 'airindx_action_completion_v1';
 
-  const filteredActions = STANDARD_DAILY_ACTIONS.filter((action) => {
+export function ActionPlanSection({ airQuality, onAskAIWithPrompt }: ActionPlanSectionProps) {
+  const { profile, user } = useProfile();
+  const [selectedTimeSlot, setSelectedTimeSlot] = useState<'all' | 'morning' | 'daytime' | 'evening'>('all');
+  const [selectedCategory, setSelectedCategory] = useState<'all' | 'commute' | 'routine' | 'outdoor' | 'household'>('all');
+  const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
+
+  // Load saved completions from localStorage
+  useEffect(() => {
+    if (user) {
+      void fetch('/api/actions')
+        .then((response) => response.ok ? response.json() : null)
+        .then((data) => {
+          if (Array.isArray(data?.actions)) {
+            const actions = data.actions as UserActionRecord[];
+            setCompletedIds(new Set(
+              actions
+                .filter((action) => action.actionType === 'routine')
+                .map((action) => action.category)
+            ));
+          }
+        });
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(ACTION_COMPLETION_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setCompletedIds(new Set(parsed));
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, [user]);
+
+  const toggleComplete = (id: string) => {
+    setCompletedIds((prev) => {
+      const next = new Set(prev);
+      const isCompleting = !next.has(id);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      if (user) {
+        if (isCompleting) {
+          void fetch('/api/actions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: `routine-${id}`, actionType: 'routine', category: id, details: { title: id } }),
+          });
+        } else {
+          void fetch(`/api/actions?id=${encodeURIComponent(`routine-${id}`)}`, { method: 'DELETE' });
+        }
+      }
+      try {
+        localStorage.setItem(ACTION_COMPLETION_STORAGE_KEY, JSON.stringify(Array.from(next)));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const handleResetProgress = () => {
+    setCompletedIds(new Set());
+    try {
+      localStorage.removeItem(ACTION_COMPLETION_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  };
+
+  const actionsWithTime = STANDARD_DAILY_ACTIONS.map((action, idx) => {
+    let timeSlot: 'morning' | 'daytime' | 'evening' = 'morning';
+    let timeLabel = 'Morning (06:00 - 11:00)';
+    let priority: 'high' | 'medium' | 'low' = 'high';
+
+    if (action.category === 'commute') {
+      timeSlot = 'morning';
+      timeLabel = 'Morning Rush Hour (07:30 - 10:00)';
+      priority = 'high';
+    } else if (action.category === 'outdoor') {
+      timeSlot = 'daytime';
+      timeLabel = 'Midday Solar Window (12:00 - 15:30)';
+      priority = 'medium';
+    } else if (action.category === 'household') {
+      timeSlot = 'evening';
+      timeLabel = 'Evening & Night (18:00 - 22:30)';
+      priority = 'high';
+    } else {
+      timeSlot = idx % 2 === 0 ? 'morning' : 'daytime';
+      timeLabel = timeSlot === 'morning' ? 'Morning Routine' : 'Afternoon Protocol';
+      priority = 'medium';
+    }
+
+    return {
+      ...action,
+      timeSlot,
+      timeLabel,
+      priority,
+    };
+  });
+
+  const filteredActions = actionsWithTime.filter((action) => {
     if (selectedCategory !== 'all' && action.category !== selectedCategory) {
       return false;
     }
-    // Filter based on severity applicability
+    if (selectedTimeSlot !== 'all' && action.timeSlot !== selectedTimeSlot) {
+      return false;
+    }
     return action.applicableSeverity.includes(airQuality.severity);
   });
+
+  const completedCount = filteredActions.filter((a) => completedIds.has(a.id)).length;
+  const progressPercent = filteredActions.length > 0 ? Math.round((completedCount / filteredActions.length) * 100) : 0;
 
   const getActionBadge = (actionType: DailyActionItem['actionType']) => {
     switch (actionType) {
       case 'recommended':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-            <CheckCircle2 className="w-3.5 h-3.5" /> High-Impact Recommended
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-950 text-emerald-300 border border-emerald-800">
+            <CheckCircle2 className="w-3.5 h-3.5" /> Recommended
           </span>
         );
       case 'caution':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
-            <AlertTriangle className="w-3.5 h-3.5" /> Cautionary Adaptation
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-950 text-amber-300 border border-amber-800">
+            <AlertTriangle className="w-3.5 h-3.5" /> Cautionary
           </span>
         );
       case 'avoid':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
-            <XCircle className="w-3.5 h-3.5" /> High Risk — Avoid Today
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-950 text-rose-300 border border-rose-800">
+            <XCircle className="w-3.5 h-3.5" /> High Risk — Avoid
           </span>
         );
     }
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="space-y-6 animate-in fade-in duration-300 text-white max-w-6xl mx-auto">
       {/* Top Banner */}
-      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 shadow-sm">
+      <div className="bg-[#0e1633]/85 border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300">
+            <div className="p-3.5 rounded-2xl bg-blue-600/20 text-blue-400 border border-blue-500/30">
               <CalendarCheck2 className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-50">
-                Daily Smog Abatement & Action Plan
+              <span className="text-xs font-semibold uppercase tracking-wider text-blue-400 font-mono">
+                Daily Smog Abatement Protocol
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-bold font-sans text-white">
+                Daily Action & Protection Plan
               </h1>
-              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
-                Tailored low-emission routines and exposure harm-reduction for AQI {airQuality.aqi} ({airQuality.severity}).
+              <p className="text-xs sm:text-sm text-slate-400">
+                Structured morning, daytime, and evening routines tailored for {airQuality.locationName} (AQI {airQuality.aqi}, {airQuality.severity}).
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <button
+              onClick={handleResetProgress}
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-white/10 text-slate-400 hover:text-white hover:bg-white/5 transition"
+              title="Reset completed checkboxes"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset Progress</span>
+            </button>
+
+            <button
               onClick={() => onAskAIWithPrompt(`Given today's AQI of ${airQuality.aqi} in ${airQuality.locationName}, give me a detailed morning-to-night hour-by-hour schedule.`)}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-sm"
+              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-2xl bg-blue-600 hover:bg-blue-500 text-white transition shadow-md shadow-blue-500/30"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Generate AI Daily Schedule</span>
+              <span>Generate AI Schedule</span>
             </button>
           </div>
         </div>
 
-        {/* Category Filters */}
-        <div className="mt-5 pt-4 border-t border-zinc-100 dark:border-zinc-800 flex items-center gap-2 overflow-x-auto text-xs">
-          <span className="text-zinc-400 font-medium shrink-0 flex items-center gap-1">
-            <Filter className="w-3.5 h-3.5" /> Filter Category:
-          </span>
-          <button
-            onClick={() => setSelectedCategory('all')}
-            className={`px-3 py-1.5 rounded-xl font-medium transition ${
-              selectedCategory === 'all'
-                ? 'bg-emerald-600 text-white'
-                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200'
-            }`}
-          >
-            All Routines ({filteredActions.length})
-          </button>
-          <button
-            onClick={() => setSelectedCategory('commute')}
-            className={`px-3 py-1.5 rounded-xl font-medium transition ${
-              selectedCategory === 'commute'
-                ? 'bg-emerald-600 text-white'
-                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200'
-            }`}
-          >
-            Commute & Mobility
-          </button>
-          <button
-            onClick={() => setSelectedCategory('outdoor')}
-            className={`px-3 py-1.5 rounded-xl font-medium transition ${
-              selectedCategory === 'outdoor'
-                ? 'bg-emerald-600 text-white'
-                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200'
-            }`}
-          >
-            Outdoor Physical Activity
-          </button>
-          <button
-            onClick={() => setSelectedCategory('routine')}
-            className={`px-3 py-1.5 rounded-xl font-medium transition ${
-              selectedCategory === 'routine'
-                ? 'bg-emerald-600 text-white'
-                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200'
-            }`}
-          >
-            Daily Protection Routine
-          </button>
-          <button
-            onClick={() => setSelectedCategory('household')}
-            className={`px-3 py-1.5 rounded-xl font-medium transition ${
-              selectedCategory === 'household'
-                ? 'bg-emerald-600 text-white'
-                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200'
-            }`}
-          >
-            Household & Neighborhood
-          </button>
+        {/* Progress Visualization Bar */}
+        <div className="mt-6 p-4 rounded-2xl bg-[#121c40] border border-blue-500/20 space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-slate-200">
+              Today&apos;s Protocol Completion: <strong>{completedCount} of {filteredActions.length} Actions Completed</strong>
+            </span>
+            <span className="font-mono font-bold text-blue-400">
+              {progressPercent}% Done
+            </span>
+          </div>
+
+          <div className="h-2 w-full bg-slate-800 rounded-full overflow-hidden flex">
+            <div
+              className="h-full bg-blue-500 transition-all duration-500"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Time-of-Day Filter Tabs */}
+        <div className="mt-5 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-400 font-medium mr-1 flex items-center gap-1 font-mono">
+              <Clock className="w-3.5 h-3.5 text-blue-400" /> Time Window:
+            </span>
+            <button
+              onClick={() => setSelectedTimeSlot('all')}
+              className={`px-3 py-1.5 rounded-xl font-medium transition ${
+                selectedTimeSlot === 'all'
+                  ? 'bg-blue-600 text-white font-bold'
+                  : 'bg-[#121c40] text-slate-300 hover:text-white'
+              }`}
+            >
+              Full Day ({actionsWithTime.length})
+            </button>
+            <button
+              onClick={() => setSelectedTimeSlot('morning')}
+              className={`flex items-center gap-1 px-3 py-1.5 rounded-xl font-medium transition ${
+                selectedTimeSlot === 'morning'
+                  ? 'bg-blue-600 text-white font-bold'
+                  : 'bg-[#121c40] text-slate-300 hover:text-white'
+              }`}
+            >
+              <Sunrise className="w-3.5 h-3.5" /> Morning
+            </button>
+            <button
+              onClick={() => setSelectedTimeSlot('daytime')}
+              className={`flex items-center gap-1 px-3 py-1.5 rounded-xl font-medium transition ${
+                selectedTimeSlot === 'daytime'
+                  ? 'bg-blue-600 text-white font-bold'
+                  : 'bg-[#121c40] text-slate-300 hover:text-white'
+              }`}
+            >
+              <Sun className="w-3.5 h-3.5" /> Daytime
+            </button>
+            <button
+              onClick={() => setSelectedTimeSlot('evening')}
+              className={`flex items-center gap-1 px-3 py-1.5 rounded-xl font-medium transition ${
+                selectedTimeSlot === 'evening'
+                  ? 'bg-blue-600 text-white font-bold'
+                  : 'bg-[#121c40] text-slate-300 hover:text-white'
+              }`}
+            >
+              <Sunset className="w-3.5 h-3.5" /> Evening
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto">
+            <span className="text-slate-400 font-medium mr-1 flex items-center gap-1 font-mono">
+              <Filter className="w-3.5 h-3.5 text-blue-400" /> Category:
+            </span>
+            {(['all', 'commute', 'outdoor', 'household'] as const).map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium capitalize transition ${
+                  selectedCategory === cat
+                    ? 'bg-blue-600 text-white font-bold'
+                    : 'bg-[#121c40] text-slate-400 hover:text-white'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Action Cards List */}
+      {/* Action Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {filteredActions.map((item) => (
-          <div
-            key={item.id}
-            className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-sm flex flex-col justify-between transition-all hover:border-emerald-500/40"
-          >
-            <div className="space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                {getActionBadge(item.actionType)}
-                {item.expectedEmissionReductionKgCo2e && (
-                  <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
-                    <Leaf className="w-3 h-3" />
-                    -{item.expectedEmissionReductionKgCo2e} kg CO2e
+        {filteredActions.map((item) => {
+          const isDone = completedIds.has(item.id);
+          return (
+            <div
+              key={item.id}
+              className={`rounded-3xl border p-6 transition-all shadow-2xl flex flex-col justify-between ${
+                isDone
+                  ? 'bg-[#121c40]/90 border-blue-500/50'
+                  : 'bg-[#0e1633]/85 border-white/10 hover:border-blue-500/30'
+              }`}
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono text-slate-400 uppercase tracking-wider">
+                    {item.timeLabel}
                   </span>
-                )}
-              </div>
-
-              <div>
-                <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-                  {item.title}
-                </h3>
-                <p className="mt-1.5 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                  {item.description}
-                </p>
-              </div>
-
-              {/* Exposure Reduction Estimate */}
-              {item.exposureReductionPercent && (
-                <div className="flex items-center gap-2 p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-100 dark:border-zinc-800 text-xs">
-                  <Shield className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span className="text-zinc-700 dark:text-zinc-300">
-                    Estimated particulate exposure reduction: <strong>~{item.exposureReductionPercent}%</strong>
-                  </span>
+                  {getActionBadge(item.actionType)}
                 </div>
-              )}
 
-              {/* Benefits Breakdown */}
-              <div className="space-y-1.5 pt-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                  Key Benefits:
-                </span>
-                <ul className="space-y-1">
-                  {item.benefits.map((b, bIdx) => (
-                    <li key={bIdx} className="text-xs text-zinc-600 dark:text-zinc-300 flex items-start gap-2">
-                      <span className="text-emerald-600 font-bold shrink-0">✓</span>
-                      <span>{b}</span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={isDone}
+                    onChange={() => toggleComplete(item.id)}
+                    className="mt-1 w-5 h-5 rounded-md bg-[#121c40] border-white/20 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                  />
+                  <div>
+                    <h3 className={`text-base font-bold text-white font-sans ${isDone ? 'line-through text-slate-400' : ''}`}>
+                      {item.title}
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-300 leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-1 pt-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 font-mono">
+                    Direct Benefits:
+                  </span>
+                  <ul className="space-y-1">
+                    {item.benefits.map((b, bIdx) => (
+                      <li key={bIdx} className="text-xs text-slate-300 flex items-start gap-2">
+                        <span className="text-blue-400 font-bold shrink-0">•</span>
+                        <span>{b}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
 
-              {/* Explicit Limitations Breakdown */}
-              <div className="space-y-1.5 pt-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                  Limitations & Real-World Constraints:
+              <div className="mt-5 pt-3.5 border-t border-white/10 flex items-center justify-between">
+                <span className="text-[11px] text-slate-400">
+                  Category: <strong className="text-white capitalize">{item.category}</strong>
                 </span>
-                <ul className="space-y-1">
-                  {item.limitations.map((l, lIdx) => (
-                    <li key={lIdx} className="text-xs text-zinc-500 dark:text-zinc-400 flex items-start gap-2">
-                      <span className="text-amber-600 font-bold shrink-0">⚠</span>
-                      <span>{l}</span>
-                    </li>
-                  ))}
-                </ul>
+                <button
+                  type="button"
+                  onClick={() => onAskAIWithPrompt(`How do I best execute "${item.title}" given today's AQI in ${airQuality.locationName}?`)}
+                  className="text-xs font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1"
+                >
+                  <span>Ask AI Guidance</span>
+                  <Sparkles className="w-3 h-3" />
+                </button>
               </div>
             </div>
-
-            <div className="mt-5 pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
-              <span className="text-[11px] text-zinc-400">
-                Category: <strong className="capitalize text-zinc-600 dark:text-zinc-300">{item.category}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => onAskAIWithPrompt(`Can you explain the specifics of implementing "${item.title}" for my lifestyle?`)}
-                className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 flex items-center gap-1"
-              >
-                <span>Ask AI Details</span>
-                <Sparkles className="w-3 h-3" />
-              </button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
 }
-

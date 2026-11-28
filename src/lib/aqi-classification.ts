@@ -632,3 +632,4 @@ export function getDataFreshness(timestampIso: string): {
     label: isStale ? `Stale Telemetry (${hoursOld}h old)` : `Observed ${hoursOld}h ago`,
   };
 }
+

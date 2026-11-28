@@ -23,10 +23,9 @@ export async function GET(request: NextRequest) {
 
     const results = await searchLocations(parseResult.data.query);
     return NextResponse.json({ results });
-  } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'Location search error';
+  } catch {
     return NextResponse.json(
-      { error: 'Failed to search locations', message: msg },
+      { error: 'Failed to search locations' },
       { status: 500 }
     );
   }

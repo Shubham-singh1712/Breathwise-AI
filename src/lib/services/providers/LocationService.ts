@@ -4,6 +4,8 @@ import { envCache } from '../cache/EnvironmentalDataCache.ts';
 export interface LocationInfo {
   id: string;
   name: string;
+  city: string;
+  state?: string;
   locality?: string;
   region?: string;
   country: string;
@@ -14,16 +16,17 @@ export interface LocationInfo {
 }
 
 export const WINTER_SMOG_HOTSPOTS: LocationInfo[] = [
-  { id: 'delhi-ncr', name: 'Delhi NCR', region: 'National Capital Territory', country: 'India', countryCode: 'IN', lat: 28.6139, lng: 77.2090, isSmogHotspot: true },
-  { id: 'anand-vihar', name: 'Anand Vihar, Delhi', locality: 'Anand Vihar', region: 'Delhi', country: 'India', countryCode: 'IN', lat: 28.6469, lng: 77.3160, isSmogHotspot: true },
-  { id: 'punjab-ludhiana', name: 'Ludhiana', region: 'Punjab', country: 'India', countryCode: 'IN', lat: 30.9010, lng: 75.8573, isSmogHotspot: true },
-  { id: 'lahore-pk', name: 'Lahore', region: 'Punjab', country: 'Pakistan', countryCode: 'PK', lat: 31.5497, lng: 74.3436, isSmogHotspot: true },
-  { id: 'beijing-cn', name: 'Beijing', region: 'Beijing', country: 'China', countryCode: 'CN', lat: 39.9042, lng: 116.4074, isSmogHotspot: true },
-  { id: 'slc-ut', name: 'Salt Lake City', region: 'Utah', country: 'United States', countryCode: 'US', lat: 40.7608, lng: -111.8910, isSmogHotspot: true },
-  { id: 'milan-it', name: 'Milan (Po Valley)', region: 'Lombardy', country: 'Italy', countryCode: 'IT', lat: 45.4642, lng: 9.1900, isSmogHotspot: true },
-  { id: 'london-uk', name: 'London', region: 'Greater London', country: 'United Kingdom', countryCode: 'GB', lat: 51.5074, lng: -0.1278 },
-  { id: 'zurich-ch', name: 'Zurich (Baseline)', region: 'Zurich', country: 'Switzerland', countryCode: 'CH', lat: 47.3769, lng: 8.5417 },
-  { id: 'kathmandu-np', name: 'Kathmandu', region: 'Bagmati', country: 'Nepal', countryCode: 'NP', lat: 27.7172, lng: 85.3240, isSmogHotspot: true },
+  { id: 'delhi-ncr', name: 'Delhi NCR', city: 'Delhi', state: 'Delhi', region: 'National Capital Territory', country: 'India', countryCode: 'IN', lat: 28.6139, lng: 77.2090, isSmogHotspot: true },
+  { id: 'anand-vihar', name: 'Anand Vihar, Delhi', city: 'Delhi', state: 'Delhi', locality: 'Anand Vihar', region: 'Delhi', country: 'India', countryCode: 'IN', lat: 28.6469, lng: 77.3160, isSmogHotspot: true },
+  { id: 'punjab-ludhiana', name: 'Ludhiana', city: 'Ludhiana', state: 'Punjab', region: 'Punjab', country: 'India', countryCode: 'IN', lat: 30.9010, lng: 75.8573, isSmogHotspot: true },
+  { id: 'odisha-bhubaneswar', name: 'Bhubaneswar', city: 'Bhubaneswar', state: 'Odisha', region: 'Odisha', country: 'India', countryCode: 'IN', lat: 20.2961, lng: 85.8245, isSmogHotspot: true },
+  { id: 'lahore-pk', name: 'Lahore', city: 'Lahore', state: 'Punjab', region: 'Punjab', country: 'Pakistan', countryCode: 'PK', lat: 31.5497, lng: 74.3436, isSmogHotspot: true },
+  { id: 'beijing-cn', name: 'Beijing', city: 'Beijing', state: 'Beijing', region: 'Beijing', country: 'China', countryCode: 'CN', lat: 39.9042, lng: 116.4074, isSmogHotspot: true },
+  { id: 'slc-ut', name: 'Salt Lake City', city: 'Salt Lake City', state: 'Utah', region: 'Utah', country: 'United States', countryCode: 'US', lat: 40.7608, lng: -111.8910, isSmogHotspot: true },
+  { id: 'milan-it', name: 'Milan (Po Valley)', city: 'Milan', state: 'Lombardy', region: 'Lombardy', country: 'Italy', countryCode: 'IT', lat: 45.4642, lng: 9.1900, isSmogHotspot: true },
+  { id: 'london-uk', name: 'London', city: 'London', state: 'Greater London', region: 'Greater London', country: 'United Kingdom', countryCode: 'GB', lat: 51.5074, lng: -0.1278 },
+  { id: 'zurich-ch', name: 'Zurich (Baseline)', city: 'Zurich', state: 'Zurich', region: 'Zurich', country: 'Switzerland', countryCode: 'CH', lat: 47.3769, lng: 8.5417 },
+  { id: 'kathmandu-np', name: 'Kathmandu', city: 'Kathmandu', state: 'Bagmati', region: 'Bagmati', country: 'Nepal', countryCode: 'NP', lat: 27.7172, lng: 85.3240, isSmogHotspot: true },
 ];
 
 const OpenMeteoGeocodingSchema = z.object({
@@ -81,6 +84,8 @@ export class LocationService {
           const results: LocationInfo[] = parsed.data.results.map((r) => ({
             id: `om-${r.id}`,
             name: r.name,
+            city: r.name,
+            state: r.admin1 || undefined,
             region: r.admin1 || '',
             country: r.country || '',
             countryCode: r.country_code || '',

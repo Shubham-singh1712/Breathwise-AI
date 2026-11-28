@@ -2,24 +2,39 @@
 
 import React, { useState } from 'react';
 import { BrandLogo } from './BrandLogo';
-import { 
-  LayoutDashboard, 
-  UserCheck, 
-  Bot, 
-  CalendarCheck2, 
-  Home, 
-  MapPin, 
-  Search, 
+import {
+  Activity,
+  Bot,
+  CalendarCheck2,
+  Home,
+  Leaf,
+  Users,
+  UserCheck,
+  MapPin,
+  Search,
   X,
-  Compass,
   Crosshair,
   AlertCircle,
-  Loader2
+  Loader2,
+  Menu,
+  ChevronDown,
+  Sparkles,
+  Info,
+  Cpu
 } from 'lucide-react';
 import { PRESET_URBAN_LOCATIONS, LocationSearchResult } from '@/lib/services/geocodingService';
 import { useProfile } from './profile/ProfileContext';
 
-export type ActiveTab = 'dashboard' | 'profile' | 'assistant' | 'action-plan' | 'indoor';
+export type ActiveTab =
+  | 'overview'
+  | 'air-quality'
+  | 'solutions'
+  | 'assistant'
+  | 'action-plan'
+  | 'indoor'
+  | 'impact'
+  | 'community'
+  | 'profile';
 
 interface NavigationProps {
   activeTab: ActiveTab;
@@ -36,19 +51,16 @@ export function Navigation({
 }: NavigationProps) {
   const { updateProfile } = useProfile();
   const [showLocationModal, setShowLocationModal] = useState(false);
+  const [showMobileDrawer, setShowMobileDrawer] = useState(false);
+  const [showDiscoverDropdown, setShowDiscoverDropdown] = useState(false);
+  const [showAboutModal, setShowAboutModal] = useState(false);
+  const [showTechModal, setShowTechModal] = useState(false);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<LocationSearchResult[]>(PRESET_URBAN_LOCATIONS);
   const [isSearching, setIsSearching] = useState(false);
   const [geoLoading, setGeoLoading] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
-
-  const navItems = [
-    { id: 'dashboard' as ActiveTab, label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'profile' as ActiveTab, label: 'My Profile', icon: UserCheck },
-    { id: 'assistant' as ActiveTab, label: 'AI Assistant', icon: Bot, highlight: true },
-    { id: 'action-plan' as ActiveTab, label: 'Daily Action Plan', icon: CalendarCheck2 },
-    { id: 'indoor' as ActiveTab, label: 'Indoor Air Quality', icon: Home },
-  ];
 
   const handleSearch = async (query: string) => {
     setSearchQuery(query);
@@ -74,7 +86,6 @@ export function Navigation({
 
   const handleSelectLocation = (loc: LocationSearchResult) => {
     onLocationSelect(loc);
-    // Persist in user profile
     updateProfile({
       locationName: loc.name,
       coordinates: { lat: loc.lat, lng: loc.lng },
@@ -83,16 +94,14 @@ export function Navigation({
     setGeoError(null);
   };
 
-  // Browser Geolocation triggered ONLY after explicit user click!
   const handleRequestBrowserGeolocation = () => {
-    setGeoError(null);
-
-    if (typeof window === 'undefined' || !navigator.geolocation) {
-      setGeoError('Geolocation is not supported by your current browser.');
+    if (!navigator.geolocation) {
+      setGeoError('Geolocation is not supported by your browser.');
       return;
     }
 
     setGeoLoading(true);
+    setGeoError(null);
 
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
@@ -100,11 +109,11 @@ export function Navigation({
           const lat = pos.coords.latitude;
           const lng = pos.coords.longitude;
 
-          // Resolve city name via backend or coordinates
           const detectedLoc: LocationSearchResult = {
-            id: `geo-current-${Date.now()}`,
-            name: `My Local Area (${lat.toFixed(2)}°N, ${lng.toFixed(2)}°E)`,
-            country: 'Resolved via GPS',
+            id: `geo-${Date.now()}`,
+            name: 'Current Device Location',
+            city: 'Current Device Location',
+            country: 'Local',
             lat: Math.round(lat * 10000) / 10000,
             lng: Math.round(lng * 10000) / 10000,
           };
@@ -120,13 +129,13 @@ export function Navigation({
         setGeoLoading(false);
         switch (error.code) {
           case error.PERMISSION_DENIED:
-            setGeoError('Location permission was denied. You can select your city or locality manually from the search bar below.');
+            setGeoError('Location permission denied. Please choose your city manually below.');
             break;
           case error.POSITION_UNAVAILABLE:
-            setGeoError('Location information is currently unavailable from your device.');
+            setGeoError('Location info unavailable from device.');
             break;
           case error.TIMEOUT:
-            setGeoError('Location request timed out. Please retry or choose from the list.');
+            setGeoError('Location request timed out. Please try again.');
             break;
           default:
             setGeoError('An unknown error occurred while retrieving location.');
@@ -142,210 +151,401 @@ export function Navigation({
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            {/* Brand Logo */}
-            <button
-              onClick={() => onTabChange('dashboard')}
-              className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded-lg p-1"
+      {/* =========================================================================
+          TOP NAVIGATION BAR (Editorial BreatheWise Earth Intelligence Header)
+          ========================================================================= */}
+      <header className="sticky top-0 z-50 w-full bg-[#080D12]/90 backdrop-blur-2xl border-b border-[#F0EFE6]/10 px-4 sm:px-8 py-3.5 transition-all">
+        <div className="max-w-7xl mx-auto flex items-center justify-between">
+
+          {/* LEFT NAV LINKS */}
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
+            <a
+              role="button"
+              href="/?tab=overview"
+              onClick={(e) => {
+                e.preventDefault();
+                onTabChange('overview');
+              }}
+              className={`transition-colors py-1 ${activeTab === 'overview'
+                ? 'text-[#F0EFE6] font-serif font-bold border-b-2 border-[#477B60]'
+                : 'text-[#9BAF9C] hover:text-[#F0EFE6]'
+                }`}
             >
-              <BrandLogo size="md" />
+              Earth Overview
+            </a>
+
+            <a
+              role="button"
+              href="/?tab=air-quality"
+              onClick={(e) => {
+                e.preventDefault();
+                onTabChange('air-quality');
+              }}
+              className={`transition-colors py-1 ${activeTab === 'air-quality'
+                ? 'text-[#F0EFE6] font-serif font-bold border-b-2 border-[#477B60]'
+                : 'text-[#9BAF9C] hover:text-[#F0EFE6]'
+                }`}
+            >
+              Air Quality Intelligence
+            </a>
+
+            <a
+              role="button"
+              href="/?tab=solutions"
+              onClick={(e) => {
+                e.preventDefault();
+                onTabChange('solutions');
+              }}
+              className={`transition-colors py-1 ${activeTab === 'solutions' || activeTab === 'action-plan' || activeTab === 'indoor'
+                ? 'text-[#F0EFE6] font-serif font-bold border-b-2 border-[#477B60]'
+                : 'text-[#9BAF9C] hover:text-[#F0EFE6]'
+                }`}
+            >
+              Solutions
+            </a>
+
+            <a
+              role="button"
+              href="/?tab=assistant"
+              onClick={(e) => {
+                e.preventDefault();
+                onTabChange('assistant');
+              }}
+              className={`transition-colors py-1 ${activeTab === 'assistant'
+                ? 'text-[#F0EFE6] font-serif font-bold border-b-2 border-[#477B60]'
+                : 'text-[#9BAF9C] hover:text-[#F0EFE6]'
+                }`}
+            >
+              AI Assistant
+            </a>
+
+            <a
+              role="button"
+              href="/?tab=impact"
+              onClick={(e) => {
+                e.preventDefault();
+                onTabChange('impact');
+              }}
+              className={`transition-colors py-1 ${activeTab === 'impact'
+                ? 'text-[#F0EFE6] font-serif font-bold border-b-2 border-[#477B60]'
+                : 'text-[#9BAF9C] hover:text-[#F0EFE6]'
+                }`}
+            >
+              Impact
+            </a>
+
+            <a
+              role="button"
+              href="/?tab=community"
+              onClick={(e) => {
+                e.preventDefault();
+                onTabChange('community');
+              }}
+              className={`transition-colors py-1 ${activeTab === 'community'
+                ? 'text-[#F0EFE6] font-serif font-bold border-b-2 border-[#477B60]'
+                : 'text-[#9BAF9C] hover:text-[#F0EFE6]'
+                }`}
+            >
+              Community
+            </a>
+          </nav>
+
+          {/* CENTER: BreatheWise Brand Logo */}
+          <button
+            onClick={() => onTabChange('overview')}
+            className="flex items-center focus:outline-none"
+          >
+            <BrandLogo size="md" showSubtitle={true} />
+          </button>
+
+          {/* RIGHT NAV LINKS */}
+          <div className="hidden md:flex items-center gap-5 text-sm font-medium">
+            <button
+              onClick={() => setShowAboutModal(true)}
+              className="text-[#9BAF9C] hover:text-[#F0EFE6] transition-colors py-1"
+            >
+              Methodology
             </button>
 
-            {/* Desktop Navigation Tabs */}
-            <nav className="hidden md:flex items-center space-x-1" role="tablist" aria-label="Main Navigation">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => onTabChange(item.id)}
-                    className={`flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg transition-all ${
-                      isActive
-                        ? 'bg-emerald-50 text-emerald-900 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800 shadow-sm'
-                        : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-900'
-                    } ${item.highlight && !isActive ? 'text-emerald-700 dark:text-emerald-400' : ''}`}
-                  >
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-emerald-600 dark:text-emerald-400' : ''}`} />
-                    <span>{item.label}</span>
-                    {item.highlight && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
+            <button
+              onClick={() => setShowTechModal(true)}
+              className="text-[#9BAF9C] hover:text-[#F0EFE6] transition-colors py-1"
+            >
+              Instrumentation
+            </button>
 
-            {/* Location Selector Button */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowLocationModal(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-emerald-500/50 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 transition-all shadow-sm"
-                title="Change location"
-              >
-                <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span className="max-w-[130px] sm:max-w-[180px] truncate">{currentLocationName}</span>
-                <span className="hidden sm:inline text-xs text-zinc-400 dark:text-zinc-500">▼</span>
-              </button>
-            </div>
+            {/* Active Station & Location Switcher */}
+            <button
+              type="button"
+              onClick={() => setShowLocationModal(true)}
+              className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#10231D]/80 hover:bg-[#16352b] border border-[#477B60]/30 text-xs text-[#F0EFE6] transition-all shadow-md"
+            >
+              <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="max-w-[140px] truncate font-serif font-bold">{currentLocationName}</span>
+            </button>
+
+            {/* User Profile Avatar Pill */}
+            <button
+              type="button"
+              onClick={() => onTabChange('profile')}
+              className={`p-2 rounded-full border transition-all ${activeTab === 'profile'
+                ? 'bg-[#10231D] text-[#F0EFE6] border-[#477B60] shadow-md shadow-[#10231D]/40'
+                : 'bg-[#0B1420]/80 hover:bg-[#122033] text-[#9BAF9C] border-[#F0EFE6]/10'
+                }`}
+              title="User Settings & Health Profile"
+            >
+              <UserCheck className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* MOBILE HAMBURGER MENU BUTTON */}
+          <div className="flex md:hidden items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowLocationModal(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#10231D] border border-[#477B60]/30 text-xs text-[#F0EFE6]"
+            >
+              <MapPin className="w-3 h-3 text-emerald-400" />
+              <span className="max-w-[100px] truncate font-serif">{currentLocationName}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowMobileDrawer(true)}
+              className="p-2 rounded-xl bg-[#0B1420] border border-[#F0EFE6]/10 text-[#9BAF9C] hover:text-[#F0EFE6]"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
           </div>
         </div>
       </header>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <nav aria-label="Mobile Navigation" className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md px-2 py-1.5">
-        <div className="grid grid-cols-5 gap-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => onTabChange(item.id)}
-                className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-[10px] font-medium transition ${
-                  isActive
-                    ? 'text-emerald-700 dark:text-emerald-400 font-semibold bg-emerald-50/80 dark:bg-emerald-950/40'
-                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-                }`}
-              >
-                <Icon className={`w-4 h-4 mb-0.5 ${isActive ? 'text-emerald-600 dark:text-emerald-400' : ''}`} />
-                <span className="truncate w-full text-center">{item.label.split(' ')[0]}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {/* MOBILE DRAWER */}
+      {showMobileDrawer && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex justify-end animate-in fade-in duration-200">
+          <div className="w-4/5 max-w-sm h-full bg-[#0a0f26] border-l border-white/10 p-6 flex flex-col justify-between">
+            <div className="space-y-6">
+              <div className="flex items-center justify-between pb-4 border-b border-white/10">
+                <BrandLogo size="sm" />
+                <button
+                  onClick={() => setShowMobileDrawer(false)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-white"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
 
-      {/* Location Search Modal */}
+              <div className="space-y-2 text-sm">
+                <button
+                  onClick={() => { onTabChange('overview'); setShowMobileDrawer(false); }}
+                  className={`w-full flex items-center gap-3 p-3 rounded-2xl ${activeTab === 'overview' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-white/5'}`}
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>3D Globe Air Quality</span>
+                </button>
+
+                <button
+                  onClick={() => { onTabChange('air-quality'); setShowMobileDrawer(false); }}
+                  className={`w-full flex items-center gap-3 p-3 rounded-2xl ${activeTab === 'air-quality' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-white/5'}`}
+                >
+                  <Activity className="w-4 h-4" />
+                  <span>Air Quality Intelligence</span>
+                </button>
+
+                <button
+                  onClick={() => { onTabChange('solutions'); setShowMobileDrawer(false); }}
+                  className={`w-full flex items-center gap-3 p-3 rounded-2xl ${activeTab === 'solutions' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-white/5'}`}
+                >
+                  <Leaf className="w-4 h-4 text-emerald-400" />
+                  <span>Solutions</span>
+                </button>
+
+                <button
+                  onClick={() => { onTabChange('assistant'); setShowMobileDrawer(false); }}
+                  className={`w-full flex items-center gap-3 p-3 rounded-2xl ${activeTab === 'assistant' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-white/5'}`}
+                >
+                  <Bot className="w-4 h-4 text-cyan-400" />
+                  <span>AI Smog Assistant</span>
+                </button>
+
+                <button
+                  onClick={() => { onTabChange('action-plan'); setShowMobileDrawer(false); }}
+                  className={`w-full flex items-center gap-3 p-3 rounded-2xl ${activeTab === 'action-plan' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-white/5'}`}
+                >
+                  <CalendarCheck2 className="w-4 h-4 text-amber-400" />
+                  <span>Daily Action Plan</span>
+                </button>
+
+                <button
+                  onClick={() => { onTabChange('indoor'); setShowMobileDrawer(false); }}
+                  className={`w-full flex items-center gap-3 p-3 rounded-2xl ${activeTab === 'indoor' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-white/5'}`}
+                >
+                  <Home className="w-4 h-4 text-blue-400" />
+                  <span>Indoor Micro-Ventilation</span>
+                </button>
+
+                <button
+                  onClick={() => { onTabChange('impact'); setShowMobileDrawer(false); }}
+                  className={`w-full flex items-center gap-3 p-3 rounded-2xl ${activeTab === 'impact' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-white/5'}`}
+                >
+                  <Leaf className="w-4 h-4 text-emerald-400" />
+                  <span>My Avoided Emissions</span>
+                </button>
+
+                <button
+                  onClick={() => { onTabChange('community'); setShowMobileDrawer(false); }}
+                  className={`w-full flex items-center gap-3 p-3 rounded-2xl ${activeTab === 'community' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-white/5'}`}
+                >
+                  <Users className="w-4 h-4 text-purple-400" />
+                  <span>Community Intelligence</span>
+                </button>
+
+                <button
+                  onClick={() => { onTabChange('profile'); setShowMobileDrawer(false); }}
+                  className={`w-full flex items-center gap-3 p-3 rounded-2xl ${activeTab === 'profile' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-white/5'}`}
+                >
+                  <UserCheck className="w-4 h-4" />
+                  <span>Health Profile & Settings</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-white/10 text-xs text-slate-400">
+              AirIndx Global Atmospheric Platform
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* LOCATION SEARCH MODAL */}
       {showLocationModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="location-dialog-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in"
-        >
-          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between p-4 border-b border-zinc-200 dark:border-zinc-800">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-3xl bg-[#0b122c] border border-blue-500/30 p-6 shadow-2xl space-y-4 text-white animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <div className="flex items-center gap-2">
-                <Compass className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                <h3 id="location-dialog-title" className="font-semibold text-zinc-900 dark:text-zinc-100 text-base">
-                  Select Atmospheric Telemetry Location
-                </h3>
+                <MapPin className="w-5 h-5 text-blue-400" />
+                <h3 className="font-bold text-base font-sans">Select Atmospheric Station</h3>
               </div>
               <button
-                onClick={() => {
-                  setShowLocationModal(false);
-                  setGeoError(null);
-                }}
-                className="p-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
-                aria-label="Close dialog"
+                onClick={() => setShowLocationModal(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-4 space-y-4">
-              {/* Explicit Browser Geolocation Trigger */}
-              <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <Crosshair className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <div className="text-xs">
-                    <div className="font-bold text-zinc-900 dark:text-zinc-100">Use Device GPS Coordinates</div>
-                    <div className="text-zinc-500 dark:text-zinc-400 text-[11px]">
-                      Only queried on explicit click. Never tracked in background.
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleRequestBrowserGeolocation}
-                  disabled={geoLoading}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition disabled:opacity-50 shrink-0 flex items-center gap-1.5"
-                >
-                  {geoLoading ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Detecting...</span>
-                    </>
-                  ) : (
-                    <span>Use GPS</span>
-                  )}
-                </button>
-              </div>
-
-              {geoError && (
-                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                  <span>{geoError}</span>
-                </div>
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search city, district, or region..."
+                value={searchQuery}
+                onChange={(e) => void handleSearch(e.target.value)}
+                className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-[#121c40] border border-white/10 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              {isSearching && (
+                <Loader2 className="w-4 h-4 text-blue-400 absolute right-3.5 top-1/2 -translate-y-1/2 animate-spin" />
               )}
-
-              {/* Search input */}
-              <div className="relative">
-                <Search className="absolute left-3 top-3 w-4 h-4 text-zinc-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => handleSearch(e.target.value)}
-                  placeholder="Search city, district, or locality (e.g. Anand Vihar, Delhi)..."
-                  className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  autoFocus
-                />
-              </div>
-
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
-                  {searchQuery ? 'Search Results' : 'Major Winter Smog Hotspots & Baselines'}
-                </p>
-                <div className="max-h-56 overflow-y-auto space-y-1">
-                  {searchResults.map((loc) => (
-                    <button
-                      key={loc.id}
-                      onClick={() => handleSelectLocation(loc)}
-                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left text-sm hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition group"
-                    >
-                      <div className="flex items-center gap-2">
-                        <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <div>
-                          <span className="font-medium text-zinc-900 dark:text-zinc-100 group-hover:text-emerald-700 dark:group-hover:text-emerald-300">
-                            {loc.name}
-                          </span>
-                          <span className="text-xs text-zinc-500 dark:text-zinc-400 ml-1.5">
-                            {loc.region ? `${loc.region}, ` : ''}{loc.country}
-                          </span>
-                        </div>
-                      </div>
-                      {loc.isSmogHotspot && (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
-                          Smog Hotspot
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                  {searchResults.length === 0 && !isSearching && (
-                    <p className="text-sm text-zinc-500 text-center py-4">No matching locations found. Check spelling or try a larger city.</p>
-                  )}
-                </div>
-              </div>
             </div>
 
-            <div className="bg-zinc-50 dark:bg-zinc-800/60 p-3 px-4 text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center justify-between border-t border-zinc-200 dark:border-zinc-800">
-              <span>Geocoding via Open-Meteo & verified geographic coordinate registry</span>
-              <button
-                onClick={() => {
-                  setShowLocationModal(false);
-                  setGeoError(null);
-                }}
-                className="text-xs font-medium text-emerald-600 hover:underline"
-              >
-                Close
+            <button
+              onClick={handleRequestBrowserGeolocation}
+              disabled={geoLoading}
+              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl bg-blue-600/30 hover:bg-blue-600/50 border border-blue-500/40 text-blue-300 text-xs font-semibold transition"
+            >
+              {geoLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Crosshair className="w-3.5 h-3.5" />}
+              <span>Detect My Local Coordinates Automatically</span>
+            </button>
+
+            {geoError && (
+              <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-300 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{geoError}</span>
+              </div>
+            )}
+
+            <div className="space-y-1 max-h-60 overflow-y-auto">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-2 py-1">
+                Global Metropolises & Calibration Hotspots
+              </div>
+              {searchResults.map((loc) => (
+                <button
+                  key={loc.id}
+                  onClick={() => handleSelectLocation(loc)}
+                  className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-white/5 text-left text-xs transition border border-transparent hover:border-white/10"
+                >
+                  <div>
+                    <span className="font-semibold text-white block">{loc.name}</span>
+                    <span className="text-[11px] text-slate-400">{loc.country}</span>
+                  </div>
+                  <span className="text-[10px] font-mono text-slate-500">
+                    {loc.lat.toFixed(2)}, {loc.lng.toFixed(2)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ABOUT MODAL */}
+      {showAboutModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#0b122c] border border-blue-500/30 p-6 shadow-2xl space-y-4 text-white animate-in zoom-in-95">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <Info className="w-5 h-5 text-blue-400" />
+                <h3 className="font-bold text-base">About AirIndx Platform</h3>
+              </div>
+              <button onClick={() => setShowAboutModal(false)} className="text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
               </button>
             </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              AirIndx is an advanced environmental technology and atmospheric intelligence platform designed to protect individuals and families from severe winter smog episodes and industrial aerosols.
+            </p>
+            <div className="space-y-1 text-xs text-slate-300">
+              <div>• <strong>Zero Data Fabrication:</strong> Real-time physical measurements from verified meteorological satellites and CPCB/EPA telemetry networks.</div>
+              <div>• <strong>Multi-Scale Support:</strong> Indian CPCB NAQI, US EPA AQI, and European EAQI classification engines.</div>
+              <div>• <strong>Deterministic Impact:</strong> Emission offset calculations using UK DEFRA and US EPA 2024 reference factors.</div>
+            </div>
+            <button
+              onClick={() => setShowAboutModal(false)}
+              className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white transition"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* TECHNOLOGY MODAL */}
+      {showTechModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#0b122c] border border-blue-500/30 p-6 shadow-2xl space-y-4 text-white animate-in zoom-in-95">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <Cpu className="w-5 h-5 text-cyan-400" />
+                <h3 className="font-bold text-base">Atmospheric Technology Stack</h3>
+              </div>
+              <button onClick={() => setShowTechModal(false)} className="text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Our platform utilizes high-resolution 3D orthographic projection models, combining solar convective boundary layer physics with nocturnal temperature inversion monitoring.
+            </p>
+            <div className="p-3 rounded-2xl bg-[#121c40] border border-white/10 text-xs font-mono text-slate-300 space-y-1">
+              <div>Data Feeds: Open-Meteo Air Quality API</div>
+              <div>Atmospheric Physics: Thermal Inversion Engine</div>
+              <div>AI Inference: Real-Time Harm-Reduction Engine</div>
+            </div>
+            <button
+              onClick={() => setShowTechModal(false)}
+              className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white transition"
+            >
+              Close
+            </button>
           </div>
         </div>
       )}

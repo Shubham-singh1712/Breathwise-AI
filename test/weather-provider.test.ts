@@ -27,3 +27,4 @@ describe('Weather Provider & Meteorological Dynamics', () => {
     assert.ok(res.explanation.includes('Active atmospheric ventilation'));
   });
 });
+
