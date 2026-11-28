@@ -1,0 +1,157 @@
+import { describe, it, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { checkPersistentRateLimit } from '../src/lib/server/rate-limit.ts';
+import database from '../src/lib/server/database.ts';
+import { cpcbProvider } from '../src/lib/services/providers/CpcbDataGovInProvider.ts';
+import {
+  mapWmoWeatherCodeToCondition,
+  WeatherProvider,
+} from '../src/lib/services/providers/WeatherProvider.ts';
+import { assessAirQualitySafety, normalizeSeverity } from '../src/lib/services/airQualitySafety.ts';
+import { DEMO_CITIES } from '../src/lib/mock-data.ts';
+
+describe('Persistent Security, Rate Limits & Request Guards', () => {
+  it('enforces persistent SQLite rate limits and resets after window', () => {
+    const key = `persist-rl-${Date.now()}`;
+    const start = 2_000_000;
+    try {
+      assert.equal(checkPersistentRateLimit(key, 2, 10_000, start).allowed, true);
+      assert.equal(checkPersistentRateLimit(key, 2, 10_000, start + 100).allowed, true);
+      const blocked = checkPersistentRateLimit(key, 2, 10_000, start + 200);
+      assert.equal(blocked.allowed, false);
+      assert.ok(blocked.retryAfterSeconds >= 1);
+
+      const reset = checkPersistentRateLimit(key, 2, 10_000, start + 10_001);
+      assert.equal(reset.allowed, true);
+    } finally {
+      database.prepare('DELETE FROM rate_limits WHERE key = ?').run(key);
+    }
+  });
+});
+
+describe('CPCB Nearest, Station ID & Any-State Discovery', () => {
+  it('discovers nearest stations, single station by ID, and any-state city stations', async () => {
+    const prevKey = process.env.DATA_GOV_IN_API_KEY;
+    process.env.DATA_GOV_IN_API_KEY = 'test-key-extended';
+    const originalFetch = globalThis.fetch;
+
+    const records = [
+      {
+        country: 'India',
+        state: 'Delhi',
+        city: 'Delhi',
+        station: 'Anand Vihar, Delhi - DPCC',
+        last_update: '28-11-2026 16:00:00',
+        latitude: '28.6468',
+        longitude: '77.3164',
+        pollutant_id: 'PM2.5',
+        min_value: '100',
+        max_value: '200',
+        avg_value: '140',
+      },
+      {
+        country: 'India',
+        state: 'Delhi',
+        city: 'Delhi',
+        station: 'Anand Vihar, Delhi - DPCC',
+        last_update: '28-11-2026 16:00:00',
+        latitude: '28.6468',
+        longitude: '77.3164',
+        pollutant_id: 'PM10',
+        min_value: '150',
+        max_value: '250',
+        avg_value: '210',
+      },
+      {
+        country: 'India',
+        state: 'Delhi',
+        city: 'Delhi',
+        station: 'Anand Vihar, Delhi - DPCC',
+        last_update: '28-11-2026 16:00:00',
+        latitude: '28.6468',
+        longitude: '77.3164',
+        pollutant_id: 'NO2',
+        min_value: '20',
+        max_value: '50',
+        avg_value: '35',
+      },
+    ];
+
+    globalThis.fetch = mock.fn(async () =>
+      new Response(
+        JSON.stringify({ status: 'ok', total: 3, count: 3, records }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    ) as typeof fetch;
+
+    try {
+      const nearest = await cpcbProvider.fetchNearestStations(28.65, 77.31, 50);
+      assert.equal(nearest.length, 1);
+      assert.equal(nearest[0].stationId, 'anand-vihar-delhi-dpcc');
+
+      const byId = await cpcbProvider.fetchStationById('anand-vihar-delhi-dpcc');
+      assert.equal(byId?.city, 'Delhi');
+
+      const anyState = await cpcbProvider.fetchStationsByCity_AnyState('Delhi');
+      assert.equal(anyState.length, 1);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (prevKey) process.env.DATA_GOV_IN_API_KEY = prevKey;
+      else delete process.env.DATA_GOV_IN_API_KEY;
+    }
+  });
+});
+
+describe('Weather Provider & Safety Classification Coverage', () => {
+  it('maps full range of WMO weather codes accurately', () => {
+    const codes = [0, 1, 2, 3, 45, 48, 51, 53, 55, 61, 63, 65, 71, 73, 75, 77, 80, 85, 95, 96, 999];
+    for (const c of codes) {
+      assert.ok(mapWmoWeatherCodeToCondition(c).length > 3);
+    }
+  });
+
+  it('parses Open-Meteo live weather observation cleanly', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock.fn(async () =>
+      new Response(
+        JSON.stringify({
+          current: {
+            temperature_2m: 14.5,
+            relative_humidity_2m: 85,
+            wind_speed_10m: 3.1,
+            wind_direction_10m: 270,
+            surface_pressure: 1015,
+            precipitation: 0,
+            weather_code: 45,
+          },
+          hourly: { precipitation_probability: [10] },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    ) as typeof fetch;
+    try {
+      const provider = new WeatherProvider();
+      const obs = await provider.fetchWeather(28.61, 77.21);
+      assert.equal(obs?.temperatureC, 14.5);
+      assert.equal(obs?.weatherConditionLabel, 'Fog / Low Stratus');
+      assert.equal(obs?.inversionRisk, 'Severe');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('normalizes severity across CPCB, US EPA, and EU EAQI scales', () => {
+    const base = DEMO_CITIES['delhi-winter-smog'];
+    assert.equal(normalizeSeverity({ ...base, activeScale: 'in_cpcb', aqi: 420, severity: '' as never }), 'Severe');
+    assert.equal(normalizeSeverity({ ...base, activeScale: 'us_epa', aqi: 175, severity: '' as never }), 'Unhealthy');
+    assert.equal(normalizeSeverity({ ...base, activeScale: 'eu_eaqi', aqi: 75, severity: '' as never }), 'Poor');
+
+    const safety = assessAirQualitySafety({
+      ...base,
+      observationTimestamp: new Date().toISOString(),
+      freshness: { isStale: false, minutesOld: 4, label: 'Live' },
+      dataSource: { ...base.dataSource, type: 'live' },
+    });
+    assert.equal(safety.level, 'high');
+  });
+});

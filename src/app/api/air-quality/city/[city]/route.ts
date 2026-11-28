@@ -8,7 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { CityQuerySchema } from '@/lib/schemas-cpcb';
-import { cpcbProvider, ProviderUnavailableError, ProviderAuthError } from '@/lib/services/providers/CpcbDataGovInProvider';
+import { cpcbProvider, ProviderUnavailableError, ProviderAuthError, ProviderRateLimitError } from '@/lib/services/providers/CpcbDataGovInProvider';
 import { envCache } from '@/lib/services/cache/EnvironmentalDataCache';
 
 export async function GET(
@@ -62,6 +62,12 @@ export async function GET(
     if (err instanceof ProviderAuthError) {
       return NextResponse.json(
         { error: 'CPCB data unavailable', reason: 'API authentication failed.' },
+        { status: 503 }
+      );
+    }
+    if (err instanceof ProviderRateLimitError) {
+      return NextResponse.json(
+        { error: 'CPCB data temporarily rate-limited', reason: err.message },
         { status: 503 }
       );
     }

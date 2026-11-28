@@ -61,6 +61,20 @@ export function Navigation({
   const [isSearching, setIsSearching] = useState(false);
   const [geoLoading, setGeoLoading] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
+  const lastFocusedRef = React.useRef<HTMLElement | null>(null);
+  const prevOverlayOpenRef = React.useRef(false);
+
+  const anyOverlayOpen = showLocationModal || showAboutModal || showTechModal || showMobileDrawer;
+
+  React.useEffect(() => {
+    if (anyOverlayOpen && !prevOverlayOpenRef.current) {
+      lastFocusedRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    } else if (!anyOverlayOpen && prevOverlayOpenRef.current) {
+      lastFocusedRef.current?.focus?.();
+      lastFocusedRef.current = null;
+    }
+    prevOverlayOpenRef.current = anyOverlayOpen;
+  }, [anyOverlayOpen]);
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

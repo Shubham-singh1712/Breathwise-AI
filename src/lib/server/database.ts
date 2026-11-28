@@ -134,6 +134,12 @@ database.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_household_invitations_email
     ON household_invitations(invited_email, status);
+
+  CREATE TABLE IF NOT EXISTS rate_limits (
+    key TEXT PRIMARY KEY,
+    count INTEGER NOT NULL,
+    reset_at INTEGER NOT NULL
+  );
 `);
 
 export default database;

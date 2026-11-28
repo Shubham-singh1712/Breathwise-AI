@@ -222,6 +222,31 @@ const DynamicCinematicEarthNightGlobe = dynamic(
 );
 
 export function InteractiveGlobe(props: InteractiveGlobeProps) {
+  const [shouldMountWebGL, setShouldMountWebGL] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const mount = () => {
+      if (!cancelled) setShouldMountWebGL(true);
+    };
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(mount, { timeout: 180 });
+      return () => {
+        cancelled = true;
+        win.cancelIdleCallback?.(id);
+      };
+    }
+    const timer = window.setTimeout(mount, 80);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
   // Transform CpcbStation to GlobeCity for callback compatibility
   const handleStationSelect = (station: CpcbStation) => {
     props.onSelectCity?.({
@@ -241,6 +266,30 @@ export function InteractiveGlobe(props: InteractiveGlobeProps) {
       yPercent: 50,
     });
   };
+
+  if (!shouldMountWebGL) {
+    return (
+      <div className="relative w-full max-w-[360px] sm:max-w-[480px] md:max-w-[540px] lg:max-w-[620px] aspect-square mx-auto flex items-center justify-center select-none">
+        <div
+          className="relative w-[88%] h-[88%] rounded-full overflow-hidden shadow-2xl flex items-center justify-center"
+          style={{
+            background: 'radial-gradient(circle at 40% 35%, #10231D 0%, #0B1420 45%, #080D12 100%)',
+            boxShadow: '0 0 50px rgba(0, 0, 0, 0.9)',
+          }}
+        >
+          <div className="text-center space-y-2 p-4">
+            <Sparkles className="w-5 h-5 text-[#9BAF9C] mx-auto" aria-hidden="true" />
+            <div className="text-xs font-serif text-[#F0EFE6] tracking-wide">
+              Rendering Cinematic Earth at Night...
+            </div>
+            <div className="text-[10px] font-mono text-[#9BAF9C]">
+              CPCB Ground Telemetry Alignment
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return <DynamicCinematicEarthNightGlobe {...props} onSelectStation={handleStationSelect} />;
 }

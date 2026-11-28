@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z, ZodSchema } from 'zod';
-import { checkRateLimit as checkRateLimitCore, validateMutationOrigin as validateMutationOriginCore } from './security-core.ts';
+import { ZodSchema } from 'zod';
+import { validateMutationOrigin as validateMutationOriginCore } from './security-core.ts';
+import { checkPersistentRateLimit } from './rate-limit.ts';
 
 export const SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
@@ -54,10 +55,7 @@ export async function parseLimitedJson<T>(
   if (contentLength && Number(contentLength) > maxBytes) {
     return {
       ok: false,
-      response: NextResponse.json(
-        { error: 'Request payload too large' },
-        { status: 413 }
-      ),
+      response: secureJson({ error: 'Request payload too large' }, { status: 413 }),
     };
   }
 
@@ -67,17 +65,14 @@ export async function parseLimitedJson<T>(
   } catch {
     return {
       ok: false,
-      response: NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 }),
+      response: secureJson({ error: 'Invalid JSON payload' }, { status: 400 }),
     };
   }
 
   if (JSON.stringify(body).length > maxBytes) {
     return {
       ok: false,
-      response: NextResponse.json(
-        { error: 'Request payload too large' },
-        { status: 413 }
-      ),
+      response: secureJson({ error: 'Request payload too large' }, { status: 413 }),
     };
   }
 
@@ -85,10 +80,7 @@ export async function parseLimitedJson<T>(
   if (!parsed.success) {
     return {
       ok: false,
-      response: NextResponse.json(
-        { error: 'Invalid request payload' },
-        { status: 400 }
-      ),
+      response: secureJson({ error: 'Invalid request payload' }, { status: 400 }),
     };
   }
   return { ok: true, data: parsed.data };
@@ -97,7 +89,8 @@ export async function parseLimitedJson<T>(
 export function checkRateLimit(
   key: string,
   limit: number,
-  windowMs: number
+  windowMs: number,
+  now = Date.now()
 ): { allowed: boolean; retryAfterSeconds: number } {
-  return checkRateLimitCore(key, limit, windowMs);
+  return checkPersistentRateLimit(key, limit, windowMs, now);
 }
