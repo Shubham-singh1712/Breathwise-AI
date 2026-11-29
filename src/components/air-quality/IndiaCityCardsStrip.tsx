@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useRef } from 'react';
@@ -134,11 +135,10 @@ export function IndiaCityCardsStrip({
               type="button"
               onClick={() => onSelectCity(city.city)}
               aria-pressed={isActive}
-              className={`snap-start shrink-0 w-60 rounded-2xl border p-4 text-left transition ${
-                isActive
+              className={`snap-start shrink-0 w-60 rounded-2xl border p-4 text-left transition ${isActive
                   ? 'border-[#477B60] bg-[#10231D]/85 ring-2 ring-[#477B60]/35'
                   : 'border-[#F0EFE6]/10 bg-[#0B1420]/85 hover:border-[#477B60]/50'
-              }`}
+                }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">

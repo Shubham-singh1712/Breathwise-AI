@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { UserActionRecord, ImpactCalculation } from '@/lib/types';
 import { calculateActionImpact, DetailedImpactBreakdown, CommuteLogCategory } from '@/lib/services/impactService';
 import { CommuteSimulator, CommuteSimulatorInsight } from './CommuteSimulator';
@@ -35,6 +35,28 @@ export function ImpactSection({ onAskAIWithPrompt, onSimulationChange }: ImpactS
   const [expandedActionId, setExpandedActionId] = useState<string | null>(null);
   const [showLogModal, setShowLogModal] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const logTriggerRef = useRef<HTMLButtonElement>(null);
+  const logDialogRef = useRef<HTMLDivElement>(null);
+  const wasLogModalOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (!showLogModal) {
+      if (wasLogModalOpenRef.current) {
+        logTriggerRef.current?.focus();
+      }
+      wasLogModalOpenRef.current = false;
+      return;
+    }
+    wasLogModalOpenRef.current = true;
+    logDialogRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowLogModal(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showLogModal]);
 
   // Form State
   const [actionType, setActionType] = useState<'commute' | 'indoor' | 'routine' | 'community'>('commute');
@@ -218,6 +240,8 @@ export function ImpactSection({ onAskAIWithPrompt, onSimulationChange }: ImpactS
 
           <div className="flex items-center gap-2">
             <button
+              ref={logTriggerRef}
+              type="button"
               onClick={() => setShowLogModal(true)}
               className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs transition shadow-md shadow-blue-500/30"
             >
@@ -395,13 +419,28 @@ export function ImpactSection({ onAskAIWithPrompt, onSimulationChange }: ImpactS
 
       {/* Log Modal */}
       {showLogModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-[#0b122c] border border-blue-500/30 p-6 shadow-2xl space-y-4 text-white animate-in zoom-in-95">
-            <h3 className="font-bold text-base font-sans">Record Sustainable Action</h3>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="log-action-title"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div
+            ref={logDialogRef}
+            tabIndex={-1}
+            className="w-full max-w-lg rounded-3xl bg-[#0b122c] border border-blue-500/30 p-6 shadow-2xl space-y-4 text-white animate-in zoom-in-95 outline-none"
+          >
+            <h3 id="log-action-title" className="font-bold text-base font-sans">Record Sustainable Action</h3>
             <form onSubmit={handleAddAction} className="space-y-4 text-xs">
+              {actionError && (
+                <div role="alert" className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200">
+                  {actionError}
+                </div>
+              )}
               <div>
-                <label className="block text-slate-300 mb-1 font-semibold">Action Category</label>
+                <label htmlFor="impact-action-category" className="block text-slate-300 mb-1 font-semibold">Action Category</label>
                 <select
+                  id="impact-action-category"
                   value={actionType}
                   onChange={(e) => setActionType(e.target.value as 'commute' | 'routine' | 'indoor' | 'community')}
                   className="w-full p-2.5 rounded-xl bg-[#121c40] border border-white/10 text-white"
@@ -417,8 +456,9 @@ export function ImpactSection({ onAskAIWithPrompt, onSimulationChange }: ImpactS
                 <>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-slate-300 mb-1">Chosen Mode</label>
+                      <label htmlFor="impact-chosen-mode" className="block text-slate-300 mb-1">Chosen Mode</label>
                       <select
+                        id="impact-chosen-mode"
                         value={chosenMode}
                         onChange={(e) => setChosenMode(e.target.value)}
                         className="w-full p-2 rounded-xl bg-[#121c40] border border-white/10 text-white"
@@ -431,8 +471,9 @@ export function ImpactSection({ onAskAIWithPrompt, onSimulationChange }: ImpactS
                       </select>
                     </div>
                     <div>
-                      <label className="block text-slate-300 mb-1">Replaced Baseline</label>
+                      <label htmlFor="impact-baseline-mode" className="block text-slate-300 mb-1">Replaced Baseline</label>
                       <select
+                        id="impact-baseline-mode"
                         value={baselineMode}
                         onChange={(e) => setBaselineMode(e.target.value)}
                         className="w-full p-2 rounded-xl bg-[#121c40] border border-white/10 text-white"
@@ -444,8 +485,9 @@ export function ImpactSection({ onAskAIWithPrompt, onSimulationChange }: ImpactS
                   </div>
 
                   <div>
-                    <label className="block text-slate-300 mb-1">One-Way Distance (km)</label>
+                    <label htmlFor="impact-distance-km" className="block text-slate-300 mb-1">One-Way Distance (km)</label>
                     <input
+                      id="impact-distance-km"
                       type="number"
                       value={distanceKm}
                       onChange={(e) => setDistanceKm(Number(e.target.value))}
@@ -456,8 +498,9 @@ export function ImpactSection({ onAskAIWithPrompt, onSimulationChange }: ImpactS
               )}
 
               <div>
-                <label className="block text-slate-300 mb-1">Notes</label>
+                <label htmlFor="impact-notes" className="block text-slate-300 mb-1">Notes</label>
                 <textarea
+                  id="impact-notes"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="e.g. Took metro during winter smog episode"

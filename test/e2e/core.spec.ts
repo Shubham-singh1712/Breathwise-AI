@@ -2,9 +2,11 @@ import { test, expect } from '@playwright/test';
 
 test('homepage renders and profile authentication is available', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'BreatheWise' })).toBeVisible().catch(() => undefined);
   await expect(page.getByText(/Earth Intelligence/i).first()).toBeVisible();
-  await page.getByRole('button', { name: /Profile|User Settings/i }).first().click().catch(() => undefined);
+  const profileButton = page.getByRole('button', { name: /Profile|User Settings|Account/i }).first();
+  await expect(profileButton).toBeVisible();
+  await profileButton.click();
+  await expect(page.getByText(/Lifestyle & Health Sensitivity Profile/i)).toBeVisible();
 });
 
 test('CPCB city routes stay city-specific', async ({ request }) => {

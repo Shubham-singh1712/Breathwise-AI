@@ -183,4 +183,34 @@ describe('Weather Provider & Safety Classification Coverage', () => {
     assert.equal(evaluateInversionRisk(22, 15, 50).risk, 'Moderate');
     assert.equal(evaluateInversionRisk(26, 20, 40).risk, 'Low');
   });
+
+  it('covers airQualitySafety missing, stale, demonstration, and EU EAQI branches', () => {
+    const missing = assessAirQualitySafety(undefined);
+    assert.equal(missing.level, 'unknown');
+    assert.equal(missing.insufficientData, true);
+
+    const base = DEMO_CITIES['delhi-winter-smog'];
+    const demoCheck = assessAirQualitySafety(base);
+    assert.equal(demoCheck.isDemonstration, true);
+    assert.ok(demoCheck.uncertaintyReason?.includes('demonstration'));
+
+    const staleCheck = assessAirQualitySafety({
+      ...base,
+      dataSource: { ...base.dataSource, type: 'live' },
+      freshness: { isStale: true, minutesOld: 900, label: '15 hours old' },
+    });
+    assert.equal(staleCheck.isStale, true);
+    assert.equal(staleCheck.insufficientData, true);
+
+    const euCritical = assessAirQualitySafety({
+      ...base,
+      activeScale: 'eu_eaqi',
+      aqi: 120,
+      severity: 'Severe',
+      dataSource: { ...base.dataSource, type: 'live' },
+      freshness: { isStale: false, minutesOld: 5, label: 'Live' },
+    });
+    assert.equal(euCritical.category, 'Severe');
+    assert.equal(euCritical.level, 'critical');
+  });
 });

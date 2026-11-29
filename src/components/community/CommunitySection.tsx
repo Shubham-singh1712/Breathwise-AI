@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { VerifiedInitiativeWithStats } from '@/lib/services/communityService';
 import { useProfile } from '../profile/ProfileContext';
 import { 
@@ -23,6 +23,28 @@ export function CommunitySection({ onAskAIWithPrompt }: CommunitySectionProps) {
   const [filterTag, setFilterTag] = useState<string>('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const createTriggerRef = useRef<HTMLButtonElement>(null);
+  const createDialogRef = useRef<HTMLDivElement>(null);
+  const wasCreateModalOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (!showCreateModal) {
+      if (wasCreateModalOpenRef.current) {
+        createTriggerRef.current?.focus();
+      }
+      wasCreateModalOpenRef.current = false;
+      return;
+    }
+    wasCreateModalOpenRef.current = true;
+    createDialogRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowCreateModal(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showCreateModal]);
 
   // Form State
   const [name, setName] = useState('');
@@ -141,6 +163,8 @@ export function CommunitySection({ onAskAIWithPrompt }: CommunitySectionProps) {
 
           <div className="flex items-center gap-2">
             <button
+              ref={createTriggerRef}
+              type="button"
               onClick={() => setShowCreateModal(true)}
               disabled={!user}
               className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs transition shadow-md shadow-blue-500/30"
@@ -278,19 +302,39 @@ export function CommunitySection({ onAskAIWithPrompt }: CommunitySectionProps) {
 
       {/* Create Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-[#0b122c] border border-blue-500/30 p-6 shadow-2xl space-y-4 text-white animate-in zoom-in-95">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-initiative-title"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div
+            ref={createDialogRef}
+            tabIndex={-1}
+            className="w-full max-w-lg rounded-3xl bg-[#0b122c] border border-blue-500/30 p-6 shadow-2xl space-y-4 text-white animate-in zoom-in-95 outline-none"
+          >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="font-bold text-base font-sans">Register New Community Initiative</h3>
-              <button onClick={() => setShowCreateModal(false)} className="text-slate-400 hover:text-white">
+              <h3 id="create-initiative-title" className="font-bold text-base font-sans">Register New Community Initiative</h3>
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setShowCreateModal(false)}
+                className="text-slate-400 hover:text-white"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleCreateInitiative} className="space-y-3.5 text-xs">
+              {actionError && (
+                <div role="alert" className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200">
+                  {actionError}
+                </div>
+              )}
               <div>
-                <label className="block text-slate-300 mb-1">Initiative Name</label>
+                <label htmlFor="initiative-name" className="block text-slate-300 mb-1">Initiative Name</label>
                 <input
+                  id="initiative-name"
                   type="text"
                   required
                   placeholder="e.g. South Extension School Carpool Cluster"
@@ -301,8 +345,9 @@ export function CommunitySection({ onAskAIWithPrompt }: CommunitySectionProps) {
               </div>
 
               <div>
-                <label className="block text-slate-300 mb-1">Description & Cadence</label>
+                <label htmlFor="initiative-description" className="block text-slate-300 mb-1">Description & Cadence</label>
                 <textarea
+                  id="initiative-description"
                   required
                   placeholder="Describe the initiative, meeting cadence, or shared route..."
                   value={description}
@@ -313,8 +358,9 @@ export function CommunitySection({ onAskAIWithPrompt }: CommunitySectionProps) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 mb-1">Category</label>
+                  <label htmlFor="initiative-category" className="block text-slate-300 mb-1">Category</label>
                   <select
+                    id="initiative-category"
                     value={category}
                     onChange={(e) => setCategory(e.target.value as 'clean_air' | 'carpool' | 'tree_planting' | 'education')}
                     className="w-full p-2.5 rounded-xl bg-[#121c40] border border-white/10 text-white"
@@ -327,8 +373,9 @@ export function CommunitySection({ onAskAIWithPrompt }: CommunitySectionProps) {
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 mb-1">Location / District</label>
+                  <label htmlFor="initiative-location" className="block text-slate-300 mb-1">Location / District</label>
                   <input
+                    id="initiative-location"
                     type="text"
                     required
                     placeholder="e.g. South Delhi Sector 14"
@@ -340,8 +387,9 @@ export function CommunitySection({ onAskAIWithPrompt }: CommunitySectionProps) {
               </div>
 
               <div>
-                <label className="block text-slate-300 mb-1">Organizer / Working Group Name</label>
+                <label htmlFor="initiative-organizer" className="block text-slate-300 mb-1">Organizer / Working Group Name</label>
                 <input
+                  id="initiative-organizer"
                   type="text"
                   required
                   placeholder="e.g. Resident Welfare Air Quality Working Group"

@@ -240,18 +240,18 @@ export function ProfileSection() {
                 <div className="text-xs text-slate-500 mb-3">No household created.</div>
               )}
               <form onSubmit={handleCreateHousehold} className="flex flex-col sm:flex-row gap-2">
-                <input value={householdName} onChange={(e) => setHouseholdName(e.target.value)} placeholder="Household name" className="flex-1 px-3.5 py-2 rounded-xl border border-white/10 bg-[#121c40] text-sm" />
+                <input aria-label="Household name" value={householdName} onChange={(e) => setHouseholdName(e.target.value)} placeholder="Household name" className="flex-1 px-3.5 py-2 rounded-xl border border-white/10 bg-[#121c40] text-sm" />
                 <button type="submit" className="px-4 py-2 rounded-xl bg-blue-600 text-xs font-semibold text-white">Create household</button>
               </form>
               {households.length > 0 && (
                 <form onSubmit={handleInviteHouseholdMember} className="mt-3 grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2">
-                  <select value={selectedHouseholdId} onChange={(e) => setSelectedHouseholdId(e.target.value)} className="px-3 py-2 rounded-xl border border-white/10 bg-[#121c40] text-sm">
+                  <select aria-label="Select household" value={selectedHouseholdId} onChange={(e) => setSelectedHouseholdId(e.target.value)} className="px-3 py-2 rounded-xl border border-white/10 bg-[#121c40] text-sm">
                     <option value="">Select household</option>
                     {households.map((household) => (
                       <option key={household.id} value={household.id}>{household.name}</option>
                     ))}
                   </select>
-                  <input type="email" value={householdInviteEmail} onChange={(e) => setHouseholdInviteEmail(e.target.value)} placeholder="Member email" className="px-3 py-2 rounded-xl border border-white/10 bg-[#121c40] text-sm" />
+                  <input aria-label="Member email" type="email" value={householdInviteEmail} onChange={(e) => setHouseholdInviteEmail(e.target.value)} placeholder="Member email" className="px-3 py-2 rounded-xl border border-white/10 bg-[#121c40] text-sm" />
                   <button type="submit" className="px-4 py-2 rounded-xl border border-blue-500/30 text-xs font-semibold text-blue-300">Invite member</button>
                 </form>
               )}
@@ -285,11 +285,11 @@ export function ProfileSection() {
               <button type="button" onClick={() => setAuthMode('register')} className={authMode === 'register' ? 'text-white' : 'text-slate-500'}>Create account</button>
             </div>
             {authMode === 'register' && (
-              <input value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="Display name" className="w-full px-3.5 py-2.5 rounded-xl border border-white/10 bg-[#121c40] text-sm" />
+              <input aria-label="Display name" value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="Display name" className="w-full px-3.5 py-2.5 rounded-xl border border-white/10 bg-[#121c40] text-sm" />
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="Email" className="w-full px-3.5 py-2.5 rounded-xl border border-white/10 bg-[#121c40] text-sm" />
-              <input type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder={authMode === 'register' ? 'Password (12+ characters)' : 'Password'} className="w-full px-3.5 py-2.5 rounded-xl border border-white/10 bg-[#121c40] text-sm" />
+              <input aria-label="Email" type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="Email" className="w-full px-3.5 py-2.5 rounded-xl border border-white/10 bg-[#121c40] text-sm" />
+              <input aria-label="Password" type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder={authMode === 'register' ? 'Password (12+ characters)' : 'Password'} className="w-full px-3.5 py-2.5 rounded-xl border border-white/10 bg-[#121c40] text-sm" />
             </div>
             {authError && <div className="text-xs text-rose-300">{authError}</div>}
             <button type="submit" className="px-4 py-2 rounded-xl bg-blue-600 text-xs font-semibold text-white">
@@ -491,7 +491,10 @@ export function ProfileSection() {
                 value={formData.personalPreferences.maskPreference}
                 onChange={(e) => setFormData({
                   ...formData,
-                  personalPreferences: { ...formData.personalPreferences, maskPreference: e.target.value as any }
+                  personalPreferences: {
+                    ...formData.personalPreferences,
+                    maskPreference: e.target.value as UserProfile['personalPreferences']['maskPreference'],
+                  }
                 })}
                 className="w-full px-3.5 py-2.5 rounded-2xl border border-white/10 bg-[#121c40] text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
