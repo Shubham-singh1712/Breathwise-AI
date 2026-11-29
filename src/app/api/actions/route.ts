@@ -76,12 +76,43 @@ export async function DELETE(request: NextRequest) {
   const user = getSessionUser(request);
   if (!user) return secureJson({ error: 'Authentication required' }, { status: 401 });
 
-  const id = new URL(request.url).searchParams.get('id');
-  if (!id || !IdParamSchema.safeParse(id).success) return secureJson({ error: 'Valid action id required' }, { status: 400 });
+  const searchParams = new URL(request.url).searchParams;
+  const id = searchParams.get('id');
+  const actionType = searchParams.get('actionType');
 
-  const result = database.prepare(
-    'DELETE FROM completed_actions WHERE id = ? AND user_id = ?'
-  ).run(id, user.id);
+  if (actionType) {
+    const parsedType = ActionSchema.shape.actionType.safeParse(actionType);
+    if (!parsedType.success) {
+      return secureJson({ error: 'Valid actionType required' }, { status: 400 });
+    }
+    const transaction = database.transaction(() => {
+      database.prepare(`
+        DELETE FROM impact_records
+        WHERE user_id = ? AND action_id IN (
+          SELECT id FROM completed_actions WHERE user_id = ? AND action_type = ?
+        )
+      `).run(user.id, user.id, parsedType.data);
+      return database.prepare(
+        'DELETE FROM completed_actions WHERE user_id = ? AND action_type = ?'
+      ).run(user.id, parsedType.data);
+    });
+    const result = transaction();
+    return secureJson({ success: true, deletedCount: result.changes });
+  }
+
+  if (!id || !IdParamSchema.safeParse(id).success) {
+    return secureJson({ error: 'Valid action id required' }, { status: 400 });
+  }
+
+  const transaction = database.transaction(() => {
+    database.prepare(
+      'DELETE FROM impact_records WHERE action_id = ? AND user_id = ?'
+    ).run(id, user.id);
+    return database.prepare(
+      'DELETE FROM completed_actions WHERE id = ? AND user_id = ?'
+    ).run(id, user.id);
+  });
+  const result = transaction();
 
   return secureJson({ success: result.changes > 0 });
 }

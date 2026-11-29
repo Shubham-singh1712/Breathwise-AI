@@ -215,4 +215,55 @@ describe('Recommendation Service & Deterministic Fallback', () => {
     const result = await generateRecommendations('How should my family prepare?', unhealthy, mockProfile);
     assert.ok(result.recommendations.some((r) => r.category === 'family'));
   });
+
+  it('preserves live GenAI prose answer and forwards conversationHistory', async () => {
+    const originalFetch = globalThis.fetch;
+    const originalKey = process.env.GEMINI_API_KEY;
+    let capturedBody: string | undefined;
+
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      capturedBody = typeof init?.body === 'string' ? init.body : undefined;
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      text: 'Use metro transit and run your HEPA purifier indoors today.',
+                      reasoningSteps: ['Evaluated PM2.5 = 75 µg/m³'],
+                      suggestedFollowUps: ['Should we keep windows closed tonight?'],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as typeof fetch;
+
+    try {
+      const result = await generateRecommendations(
+        'Follow-up on commute',
+        mockAQIData,
+        mockProfile,
+        [{ sender: 'user', text: 'Previous turn about outdoor exercise' }]
+      );
+      assert.equal(result.answer, 'Use metro transit and run your HEPA purifier indoors today.');
+      assert.ok(result.recommendations.length > 0);
+      assert.deepEqual(result.suggestedFollowUps, ['Should we keep windows closed tonight?']);
+      assert.ok(capturedBody?.includes('Previous turn about outdoor exercise'));
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalKey === undefined) {
+        delete process.env.GEMINI_API_KEY;
+      } else {
+        process.env.GEMINI_API_KEY = originalKey;
+      }
+    }
+  });
 });

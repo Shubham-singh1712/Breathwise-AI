@@ -8,6 +8,12 @@ import {
   WeatherProvider,
 } from '../src/lib/services/providers/WeatherProvider.ts';
 import { assessAirQualitySafety, normalizeSeverity } from '../src/lib/services/airQualitySafety.ts';
+import {
+  evaluateInversionRisk,
+  formatDegreesToCompass,
+  getAQIColor,
+  getAQISeverity,
+} from '../src/lib/aqi-utils.ts';
 import { DEMO_CITIES } from '../src/lib/mock-data.ts';
 
 describe('Persistent Security, Rate Limits & Request Guards', () => {
@@ -153,5 +159,28 @@ describe('Weather Provider & Safety Classification Coverage', () => {
       dataSource: { ...base.dataSource, type: 'live' },
     });
     assert.equal(safety.level, 'high');
+  });
+
+  it('evaluates AQI categories, color tokens, compass directions, and inversion risk', () => {
+    assert.equal(getAQISeverity(35), 'Good');
+    assert.equal(getAQISeverity(85), 'Moderate');
+    assert.equal(getAQISeverity(125), 'Unhealthy for Sensitive Groups');
+    assert.equal(getAQISeverity(175), 'Unhealthy');
+    assert.equal(getAQISeverity(240), 'Very Unhealthy');
+    assert.equal(getAQISeverity(450), 'Hazardous');
+
+    assert.equal(getAQIColor(35).hex, '#10b981');
+    assert.equal(getAQIColor(85).hex, '#f59e0b');
+    assert.equal(getAQIColor(125).hex, '#f97316');
+
+    assert.equal(formatDegreesToCompass(0), 'N');
+    assert.equal(formatDegreesToCompass(90), 'E');
+    assert.equal(formatDegreesToCompass(180), 'S');
+    assert.equal(formatDegreesToCompass(270), 'W');
+
+    assert.equal(evaluateInversionRisk(10, 4, 85).risk, 'Severe');
+    assert.equal(evaluateInversionRisk(14, 10, 72).risk, 'High');
+    assert.equal(evaluateInversionRisk(22, 15, 50).risk, 'Moderate');
+    assert.equal(evaluateInversionRisk(26, 20, 40).risk, 'Low');
   });
 });

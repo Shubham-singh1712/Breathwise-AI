@@ -173,10 +173,14 @@ export function AssistantSection({
             },
           }
         : airQuality;
+      const conversationHistory = messages
+        .filter((msg) => msg.id !== 'welcome-1')
+        .slice(-10)
+        .map((msg) => ({ sender: msg.sender, text: msg.text.slice(0, 1000) }));
       const res = await fetch('/api/recommendations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question, airQuality: contextAirQuality, profile }),
+        body: JSON.stringify({ question, airQuality: contextAirQuality, profile, conversationHistory }),
       });
 
       if (!res.ok) {
@@ -206,7 +210,7 @@ export function AssistantSection({
     } finally {
       setIsLoading(false);
     }
-  }, [inputQuestion, isLoading, airQuality, profile, stationContext]);
+  }, [inputQuestion, isLoading, airQuality, profile, stationContext, messages]);
 
   useEffect(() => {
     if (initialPrompt && initialPrompt.trim()) {

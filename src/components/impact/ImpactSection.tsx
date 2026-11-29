@@ -34,6 +34,7 @@ export function ImpactSection({ onAskAIWithPrompt, onSimulationChange }: ImpactS
   const [actions, setActions] = useState<UserActionRecord[]>([]);
   const [expandedActionId, setExpandedActionId] = useState<string | null>(null);
   const [showLogModal, setShowLogModal] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Form State
   const [actionType, setActionType] = useState<'commute' | 'indoor' | 'routine' | 'community'>('commute');
@@ -78,6 +79,7 @@ export function ImpactSection({ onAskAIWithPrompt, onSimulationChange }: ImpactS
 
   const handleAddAction = async (e: React.FormEvent) => {
     e.preventDefault();
+    setActionError(null);
 
     const newRecord: UserActionRecord = {
       id: `act-${Date.now()}`,
@@ -95,12 +97,22 @@ export function ImpactSection({ onAskAIWithPrompt, onSimulationChange }: ImpactS
 
     const next = [newRecord, ...actions];
     if (user) {
-      const response = await fetch('/api/actions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newRecord),
-      });
-      if (response.ok) saveActions(next);
+      try {
+        const response = await fetch('/api/actions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newRecord),
+        });
+        if (!response.ok) {
+          const errData = await response.json().catch(() => null);
+          setActionError(errData?.error || 'Could not save action record.');
+          return;
+        }
+        saveActions(next);
+      } catch {
+        setActionError('Network error while saving action record.');
+        return;
+      }
     } else {
       saveActions(next);
     }
@@ -109,8 +121,18 @@ export function ImpactSection({ onAskAIWithPrompt, onSimulationChange }: ImpactS
   };
 
   const handleDeleteAction = async (id: string) => {
+    setActionError(null);
     if (user) {
-      await fetch(`/api/actions?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      try {
+        const response = await fetch(`/api/actions?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+        if (!response.ok) {
+          setActionError('Could not delete action record.');
+          return;
+        }
+      } catch {
+        setActionError('Network error while deleting action record.');
+        return;
+      }
     }
     const next = actions.filter((a) => a.id !== id);
     saveActions(next);
@@ -122,6 +144,7 @@ export function ImpactSection({ onAskAIWithPrompt, onSimulationChange }: ImpactS
     quantityValue: number;
     quantityUnit: 'km';
   }) => {
+    setActionError(null);
     const newRecord: UserActionRecord = {
       id: `act-${Date.now()}`,
       userId: 'current-user',
@@ -138,12 +161,21 @@ export function ImpactSection({ onAskAIWithPrompt, onSimulationChange }: ImpactS
 
     const next = [newRecord, ...actions];
     if (user) {
-      const response = await fetch('/api/actions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newRecord),
-      });
-      if (response.ok) saveActions(next);
+      try {
+        const response = await fetch('/api/actions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newRecord),
+        });
+        if (!response.ok) {
+          const errData = await response.json().catch(() => null);
+          setActionError(errData?.error || 'Could not log simulated commute.');
+          return;
+        }
+        saveActions(next);
+      } catch {
+        setActionError('Network error while logging simulated commute.');
+      }
     } else {
       saveActions(next);
     }
@@ -205,6 +237,11 @@ export function ImpactSection({ onAskAIWithPrompt, onSimulationChange }: ImpactS
             All numerical values below represent <strong>estimated avoided greenhouse gas emissions</strong> calculated deterministically using UK DEFRA 2024 and US EPA reference conversion factors. We never claim personal actions directly alter ambient city-wide AQI readings.
           </p>
         </div>
+        {actionError && (
+          <div role="alert" className="mt-3 p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200">
+            {actionError}
+          </div>
+        )}
       </div>
 
       <CommuteSimulator

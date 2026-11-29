@@ -8,7 +8,8 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { StationsQuerySchema } from '@/lib/schemas-cpcb';
-import { cpcbProvider, ProviderUnavailableError, ProviderAuthError } from '@/lib/services/providers/CpcbDataGovInProvider';
+import { cpcbProvider } from '@/lib/services/providers/CpcbDataGovInProvider';
+import { handleCpcbRouteError } from '@/lib/server/cpcbRouteError';
 import { envCache } from '@/lib/services/cache/EnvironmentalDataCache';
 
 export async function GET(request: NextRequest) {
@@ -52,22 +53,6 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (err) {
-    if (err instanceof ProviderAuthError) {
-      return NextResponse.json(
-        { error: 'CPCB data unavailable', reason: 'API authentication failed. Check DATA_GOV_IN_API_KEY.' },
-        { status: 503 }
-      );
-    }
-    if (err instanceof ProviderUnavailableError) {
-      return NextResponse.json(
-        { error: 'CPCB data temporarily unavailable', reason: err.message },
-        { status: 503 }
-      );
-    }
-    const message = err instanceof Error ? err.message : String(err);
-    return NextResponse.json(
-      { error: 'Failed to retrieve CPCB station data', message },
-      { status: 500 }
-    );
+    return handleCpcbRouteError(err, 'Failed to retrieve CPCB station data');
   }
 }

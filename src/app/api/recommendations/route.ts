@@ -15,6 +15,10 @@ const RecommendationRequestSchema = z.object({
     dominantPollutant: z.string().max(20),
   }).passthrough(),
   profile: UserProfileSchema.partial().optional(),
+  conversationHistory: z.array(z.object({
+    sender: z.enum(['user', 'assistant']),
+    text: z.string().max(1000),
+  })).max(20).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -31,11 +35,11 @@ export async function POST(request: NextRequest) {
     if (!parseResult.ok) {
       return parseResult.response;
     }
-    const { question, airQuality, profile } = parseResult.data;
+    const { question, airQuality, profile, conversationHistory } = parseResult.data;
     const aq = airQuality as unknown as AirQualityData;
     const userProfile = profile ? (profile as unknown as UserProfile) : undefined;
 
-    const result = await generateRecommendations(question, aq, userProfile);
+    const result = await generateRecommendations(question, aq, userProfile, conversationHistory);
     return secureJson({ success: true, data: result });
   } catch {
     return secureJson({ error: 'Recommendation generation failed' }, { status: 500 });

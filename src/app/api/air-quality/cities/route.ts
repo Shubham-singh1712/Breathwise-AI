@@ -4,7 +4,7 @@ import { cpcbProvider } from '@/lib/services/providers/CpcbDataGovInProvider';
 import { envCache } from '@/lib/services/cache/EnvironmentalDataCache';
 import type { CpcbStationObservation } from '@/lib/types-cpcb';
 
-export const INDIA_CITY_TARGETS = [
+const INDIA_CITY_TARGETS = [
   { city: 'Delhi', state: 'Delhi' },
   { city: 'Mumbai', state: 'Maharashtra' },
   { city: 'Bengaluru', state: 'Karnataka' },

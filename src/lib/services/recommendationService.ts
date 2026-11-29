@@ -30,6 +30,7 @@ const RecommendationsResponseSchema = z.object({
   recommendations: z.array(RecommendationSchema),
   dataFreshness: z.string().optional(),
   limitations: z.string().optional(),
+  suggestedFollowUps: z.array(z.string()).optional(),
 });
 
 type RecommendationsResponse = z.infer<typeof RecommendationsResponseSchema>;
@@ -160,7 +161,10 @@ function applySafetySafeguards(
 
   return {
     ...modelResult,
-    answer: 'Exposure-reduction actions are recommended. Avoid high-risk outdoor activity under this reading.',
+    answer:
+      unsafeOutdoor.length > 0
+        ? 'Exposure-reduction actions are recommended. Avoid high-risk outdoor activity under this reading.'
+        : modelResult.answer,
     recommendations: [
       ...modelResult.recommendations.filter((recommendation) => !unsafeOutdoor.includes(recommendation)),
       ...safeFallback.recommendations,
@@ -179,42 +183,43 @@ export async function generateRecommendations(
   question: string,
   aq: AirQualityData,
   profile?: UserProfile,
+  conversationHistory: Array<{ sender: 'user' | 'assistant'; text: string }> = [],
 ): Promise<RecommendationsResponse> {
-  // Build a system prompt that asks Gemini to output JSON matching the schema.
-  const systemPrompt = `You are an Urban Air Quality Assistant. Generate a concise answer to the user's question and a list of actionable recommendations.
-
-The response must be a single JSON object with the following shape (ignore any extra whitespace):
-${RecommendationsResponseSchema.toString()}
-
-Fields:
-- answer: short textual answer to the question.
-- summary (optional): one‑sentence summary of the situation.
-- recommendations: array of recommendation objects (see schema above).
-- dataFreshness (optional): a short label describing how recent the data is.
-- limitations (optional): any uncertainty or missing data notes.
-
-Use ONLY the provided environmental data and user profile. Do NOT fabricate any measurements or make up timestamps. If any required information is unavailable, note it in the "limitations" field.
-
-Provide the JSON directly without surrounding markdown or explanations.`;
+  const fallback = deterministicFallback(aq, profile);
 
   try {
     const aiResult = await generateAIResponse({
       question,
       airQuality: aq,
       profile,
-      conversationHistory: [], // no prior turns needed for recommendation request
+      conversationHistory,
     });
-    // The AI response text should contain JSON; attempt to parse it.
-    const parsed = JSON.parse(aiResult.text);
-    const validated = RecommendationsResponseSchema.safeParse(parsed);
-    if (validated.success) {
-      return applySafetySafeguards(aq, profile, validated.data);
+
+    // If the AI text is structured JSON matching RecommendationsResponseSchema, use it directly.
+    try {
+      const parsed = JSON.parse(aiResult.text);
+      const validated = RecommendationsResponseSchema.safeParse(parsed);
+      if (validated.success) {
+        return applySafetySafeguards(aq, profile, {
+          ...validated.data,
+          suggestedFollowUps: validated.data.suggestedFollowUps ?? aiResult.suggestedFollowUps,
+        });
+      }
+    } catch {
+      // Normal prose response from generateAIResponse — wrap with grounded deterministic cards.
     }
-    // Validation failed – fall through to fallback.
-    console.warn('AI recommendation validation failed:', validated.error);
+
+    if (aiResult.text && aiResult.text.trim().length > 0) {
+      return applySafetySafeguards(aq, profile, {
+        answer: aiResult.text,
+        recommendations: fallback.recommendations,
+        dataFreshness: fallback.dataFreshness,
+        limitations: fallback.limitations,
+        suggestedFollowUps: aiResult.suggestedFollowUps,
+      });
+    }
   } catch (e) {
     console.warn('AI recommendation generation error:', e);
   }
-  // Deterministic fallback
-  return deterministicFallback(aq, profile);
+  return fallback;
 }

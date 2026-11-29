@@ -81,12 +81,29 @@ export function HomePageController({ initialTab = 'overview' }: { initialTab?: A
   const [initialCityHint, setInitialCityHint] = useState<string | undefined>(undefined);
   const lastSyncedStationKeyRef = React.useRef<string | null>(null);
   const telemetryRequestRef = React.useRef<{ controller: AbortController; locationId: string } | null>(null);
+  const loadTelemetryRef = React.useRef<(params: {
+    lat?: number;
+    lng?: number;
+    city?: string;
+    locationId?: string;
+    demoKey?: string;
+    scale?: AQIScaleId;
+    forceRefresh?: boolean;
+  }) => Promise<void>>(async () => {});
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const cityParam = new URLSearchParams(window.location.search).get('city')?.trim();
     if (cityParam) setInitialCityHint(cityParam);
-  }, []);
+    if (initialTab !== 'air-quality') {
+      void loadTelemetryRef.current({
+        lat: cityParam ? undefined : 28.6139,
+        lng: cityParam ? undefined : 77.209,
+        city: cityParam ? `${cityParam}, India` : 'Delhi, India',
+        locationId: cityParam ? `cpcb-${cityParam.toLowerCase().replace(/\s+/g, '-')}` : 'delhi-ncr',
+      });
+    }
+  }, [initialTab]);
 
   useEffect(() => {
     if (profile?.preferredAqiScale) setActiveScale(profile.preferredAqiScale);
@@ -139,6 +156,8 @@ export function HomePageController({ initialTab = 'overview' }: { initialTab?: A
       if (telemetryRequestRef.current?.locationId === locationId) setIsLoading(false);
     }
   };
+
+  loadTelemetryRef.current = loadTelemetry;
 
   const handleSelectScenario = (scenarioKey: string) => {
     setActiveScenario(scenarioKey);
@@ -215,7 +234,7 @@ export function HomePageController({ initialTab = 'overview' }: { initialTab?: A
         lat: payload.latitude,
         lng: payload.longitude,
       });
-      loadTelemetry({
+      loadTelemetryRef.current({
         lat: payload.latitude,
         lng: payload.longitude,
         city: `${payload.city}, ${payload.state}, India`,
@@ -227,8 +246,7 @@ export function HomePageController({ initialTab = 'overview' }: { initialTab?: A
         window.history.replaceState(null, '', `/?${params.toString()}`);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeScale]
+    []
   );
 
   const navigate = (tab: ActiveTab) => {
@@ -299,11 +317,19 @@ export function HomePageController({ initialTab = 'overview' }: { initialTab?: A
           )}
 
           {activeTab === 'action-plan' && (
-            <ActionPlanSection airQuality={airQuality} onAskAIWithPrompt={handleAskAIWithPrompt} />
+            <ActionPlanSection
+              airQuality={airQuality}
+              stationContext={selectedStationContext}
+              onAskAIWithPrompt={handleAskAIWithPrompt}
+            />
           )}
 
           {activeTab === 'indoor' && (
-            <IndoorQualitySection airQuality={airQuality} onAskAIWithPrompt={handleAskAIWithPrompt} />
+            <IndoorQualitySection
+              airQuality={airQuality}
+              stationContext={selectedStationContext}
+              onAskAIWithPrompt={handleAskAIWithPrompt}
+            />
           )}
 
           {activeTab === 'impact' && (

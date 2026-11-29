@@ -22,6 +22,7 @@ export function CommunitySection({ onAskAIWithPrompt }: CommunitySectionProps) {
   const [joinedIds, setJoinedIds] = useState<string[]>([]);
   const [filterTag, setFilterTag] = useState<string>('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Form State
   const [name, setName] = useState('');
@@ -44,41 +45,70 @@ export function CommunitySection({ onAskAIWithPrompt }: CommunitySectionProps) {
   }, [user?.id]);
 
   const handleToggleJoin = async (initId: string) => {
-    if (!user) return;
-    const response = await fetch(
-      joinedIds.includes(initId)
-        ? `/api/community/membership?initiativeId=${encodeURIComponent(initId)}`
-        : '/api/community/membership',
-      {
-      method: joinedIds.includes(initId) ? 'DELETE' : 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: joinedIds.includes(initId) ? undefined : JSON.stringify({ initiativeId: initId }),
+    setActionError(null);
+    if (!user) {
+      setActionError('Sign in from the Profile tab to join or leave community initiatives.');
+      return;
+    }
+    try {
+      const response = await fetch(
+        joinedIds.includes(initId)
+          ? `/api/community/membership?initiativeId=${encodeURIComponent(initId)}`
+          : '/api/community/membership',
+        {
+          method: joinedIds.includes(initId) ? 'DELETE' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: joinedIds.includes(initId) ? undefined : JSON.stringify({ initiativeId: initId }),
+        }
+      );
+      if (response.ok) {
+        await refreshData();
+      } else {
+        const errData = await response.json().catch(() => null);
+        setActionError(errData?.error || 'Could not update initiative membership.');
       }
-    );
-    if (response.ok) await refreshData();
+    } catch {
+      setActionError('Network error while updating initiative membership.');
+    }
   };
 
   const handleCreateInitiative = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !name || !description || !locationArea) return;
+    setActionError(null);
+    if (!user) {
+      setActionError('Sign in from the Profile tab to register a new initiative.');
+      return;
+    }
+    if (!name.trim() || !description.trim() || !locationArea.trim()) {
+      setActionError('Please fill in the initiative name, description, and area.');
+      return;
+    }
 
-    const response = await fetch('/api/community/initiatives', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name,
-        description,
-        locationArea,
-        category,
-        organizerName: organizerName || 'Local Resident Working Group',
-        dateTime: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
-      }),
-    });
-    if (!response.ok) return;
-    await refreshData();
-    setShowCreateModal(false);
-    setName('');
-    setDescription('');
+    try {
+      const response = await fetch('/api/community/initiatives', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          description,
+          locationArea,
+          category,
+          organizerName: organizerName || 'Local Resident Working Group',
+          dateTime: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
+        }),
+      });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => null);
+        setActionError(errData?.error || 'Failed to register initiative.');
+        return;
+      }
+      await refreshData();
+      setShowCreateModal(false);
+      setName('');
+      setDescription('');
+    } catch {
+      setActionError('Network error while registering initiative.');
+    }
   };
 
   const filtered = initiatives.filter((init) => {
@@ -128,6 +158,11 @@ export function CommunitySection({ onAskAIWithPrompt }: CommunitySectionProps) {
             <strong>Community Provenance:</strong> Initiatives without independent verification are labelled community-proposed. Membership and participation records require a signed-in account.
           </p>
         </div>
+        {actionError && (
+          <div role="alert" className="mt-3 p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200">
+            {actionError}
+          </div>
+        )}
       </div>
 
       {/* Filter Chips */}

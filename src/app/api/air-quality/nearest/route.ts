@@ -8,7 +8,8 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { NearestQuerySchema } from '@/lib/schemas-cpcb';
-import { cpcbProvider, ProviderUnavailableError, ProviderAuthError, stationMatchesLocation } from '@/lib/services/providers/CpcbDataGovInProvider';
+import { cpcbProvider, stationMatchesLocation } from '@/lib/services/providers/CpcbDataGovInProvider';
+import { handleCpcbRouteError } from '@/lib/server/cpcbRouteError';
 import { envCache } from '@/lib/services/cache/EnvironmentalDataCache';
 
 export async function GET(request: NextRequest) {
@@ -74,22 +75,6 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (err) {
-    if (err instanceof ProviderAuthError) {
-      return NextResponse.json(
-        { error: 'CPCB data unavailable', reason: 'API authentication failed.' },
-        { status: 503 }
-      );
-    }
-    if (err instanceof ProviderUnavailableError) {
-      return NextResponse.json(
-        { error: 'CPCB data temporarily unavailable', reason: err.message },
-        { status: 503 }
-      );
-    }
-    const message = err instanceof Error ? err.message : String(err);
-    return NextResponse.json(
-      { error: 'Failed to retrieve nearest CPCB stations', message },
-      { status: 500 }
-    );
+    return handleCpcbRouteError(err, 'Failed to retrieve nearest CPCB stations');
   }
 }

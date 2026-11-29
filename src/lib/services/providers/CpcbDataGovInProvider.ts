@@ -478,6 +478,19 @@ function buildStationObservation(
   };
 }
 
+function groupAndBuildStations(
+  records: DataGovInRecord[],
+  retrievalTimestamp: string
+): CpcbStationObservation[] {
+  const grouped = groupRecordsByStation(records);
+  const stations: CpcbStationObservation[] = [];
+  for (const stationData of grouped.values()) {
+    const obs = buildStationObservation(stationData, retrievalTimestamp);
+    if (obs) stations.push(obs);
+  }
+  return stations;
+}
+
 // ─── Public Provider Class ────────────────────────────────────────────────────
 
 export class CpcbDataGovInProvider {
@@ -668,15 +681,7 @@ export class CpcbDataGovInProvider {
     if (city) filters['city'] = city;
 
     const { records } = await fetchPaginatedRecords({ filters, limit: 500 }, 3);
-    const retrievalTimestamp = new Date().toISOString();
-
-    const grouped = groupRecordsByStation(records);
-    const stations: CpcbStationObservation[] = [];
-    Array.from(grouped.values()).forEach((stationData) => {
-      const obs = buildStationObservation(stationData, retrievalTimestamp);
-      if (obs) stations.push(obs);
-    });
-    return stations;
+    return groupAndBuildStations(records, new Date().toISOString());
   }
 
   /**
@@ -688,15 +693,7 @@ export class CpcbDataGovInProvider {
       filters: { state },
       limit: Math.min(limit * 10, 1000), // over-fetch to group by station
     });
-    const retrievalTimestamp = new Date().toISOString();
-
-    const grouped = groupRecordsByStation(response.records);
-    const stations: CpcbStationObservation[] = [];
-    Array.from(grouped.values()).forEach((stationData) => {
-      const obs = buildStationObservation(stationData, retrievalTimestamp);
-      if (obs) stations.push(obs);
-    });
-    return stations.slice(0, limit);
+    return groupAndBuildStations(response.records, new Date().toISOString()).slice(0, limit);
   }
 
   /**
@@ -757,15 +754,7 @@ export class CpcbDataGovInProvider {
    */
   async fetchStationsByCity_AnyState(city: string): Promise<CpcbStationObservation[]> {
     const { records } = await fetchPaginatedRecords({ filters: { city }, limit: 500 }, 3);
-    const retrievalTimestamp = new Date().toISOString();
-
-    const grouped = groupRecordsByStation(records);
-    const stations: CpcbStationObservation[] = [];
-    Array.from(grouped.values()).forEach((stationData) => {
-      const obs = buildStationObservation(stationData, retrievalTimestamp);
-      if (obs) stations.push(obs);
-    });
-    return stations;
+    return groupAndBuildStations(records, new Date().toISOString());
   }
 }
 

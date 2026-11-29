@@ -2,18 +2,18 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
-import { 
-  AlertTriangle, 
-  Thermometer, 
-  Droplets, 
-  Wind, 
-  ExternalLink, 
-  Plus, 
-  Minus, 
-  X, 
-  Radio, 
-  ShieldCheck, 
-  Clock, 
+import {
+  AlertTriangle,
+  Thermometer,
+  Droplets,
+  Wind,
+  ExternalLink,
+  Plus,
+  Minus,
+  X,
+  Radio,
+  ShieldCheck,
+  Clock,
   MapPin,
   Sparkles,
   ChevronRight
@@ -69,26 +69,43 @@ const EarthNightShader = {
     varying vec3 vPosition;
     varying vec3 vSunDirView;
 
+    vec3 sampleCityGlow(sampler2D nightMap, vec2 uv) {
+      vec3 c = texture2D(nightMap, uv).rgb;
+      float lum = max(c.r, max(c.g, c.b));
+      // Separate warm city illumination from the faint dark-blue land tint in earth-lights-2048.png
+      float warm = max(0.0, (c.r * 0.55 + c.g * 0.45) - c.b * 0.78);
+      float networkMask = smoothstep(0.004, 0.045, warm + lum * 0.22);
+      // Compress dynamic range slightly (pow 0.68) so medium highway corridors & dense metro webs glow clearly
+      float boosted = pow(max(lum, 0.0001), 0.68);
+      vec3 goldAmber = mix(vec3(1.18, 0.72, 0.30), vec3(1.35, 1.15, 0.85), smoothstep(0.08, 0.55, lum));
+      return goldAmber * boosted * networkMask;
+    }
+
     void main() {
       vec3 normal = normalize(vNormal);
       vec3 viewDir = normalize(-vPosition);
       vec3 sunDir = normalize(vSunDirView);
 
       vec4 dayTex = texture2D(uDayMap, vUv);
-      vec4 nightTex = texture2D(uNightMap, vUv);
 
-      // High-precision emissive extraction for NASA Black Marble night lights (earth-lights-2048.png)
-      float maxChannel = max(nightTex.r, max(nightTex.g, nightTex.b));
-      float warmDominance = clamp((nightTex.r - nightTex.b * 0.65) * 2.5, 0.0, 1.0);
-      float cityMask = smoothstep(0.08, 0.35, maxChannel) * smoothstep(0.02, 0.28, warmDominance + maxChannel * 0.5);
+      // Core city lights + 5-tap soft orbital halo (zero extra render passes, geographically locked)
+      vec3 coreLights = sampleCityGlow(uNightMap, vUv);
+      float r1 = 0.0018;
+      float r2 = 0.0038;
+      vec3 haloLights = (
+        sampleCityGlow(uNightMap, vUv + vec2(r1, 0.0)) +
+        sampleCityGlow(uNightMap, vUv - vec2(r1, 0.0)) +
+        sampleCityGlow(uNightMap, vUv + vec2(0.0, r1)) +
+        sampleCityGlow(uNightMap, vUv - vec2(0.0, r1)) +
+        sampleCityGlow(uNightMap, vUv + vec2(r2, r2)) * 0.6 +
+        sampleCityGlow(uNightMap, vUv - vec2(r2, r2)) * 0.6
+      ) / 5.2;
 
-      // Restored vibrant warm-white and golden-amber city illumination
-      vec3 warmLightTint = vec3(1.28, 1.10, 0.80);
-      vec3 emissiveLights = nightTex.rgb * warmLightTint * cityMask * 2.15;
+      vec3 emissiveLights = coreLights * 1.45 + haloLights * 0.95;
 
       // Solar lighting angle: positive is day, negative is night
       float sunDot = dot(normal, sunDir);
-      float nightVisibility = 1.0 - smoothstep(0.05, 0.32, sunDot);
+      float nightVisibility = 1.0 - smoothstep(-0.02, 0.26, sunDot);
 
       // Mode 3: Night lights only
       if (uDebugMode == 3) {
@@ -99,28 +116,35 @@ const EarthNightShader = {
       }
 
       // Natural twilight terminator transition
-      float dayWeight = smoothstep(-0.14, 0.22, sunDot);
+      float dayWeight = smoothstep(-0.16, 0.24, sunDot);
 
       // Daytime diffuse illumination from Blue Marble surface texture
-      float dayDiffuse = max(0.0, sunDot) * 0.85 + 0.08;
+      float dayDiffuse = max(0.0, sunDot) * 0.88 + 0.12;
       vec3 dayLit = dayTex.rgb * dayDiffuse;
 
       // Living Nighttime Surface from Blue Marble (earth-blue-marble.jpg):
+      // Cool nocturnal slate-indigo shift removes muddy brown desert cast while preserving coastlines
       float oceanMask = clamp((dayTex.b - dayTex.r) * 3.5, 0.0, 1.0);
-      vec3 deepNightOcean = mix(vec3(0.008, 0.022, 0.058), dayTex.rgb * 0.14, 0.55);
-      vec3 nightLandTerrain = dayTex.rgb * 0.135;
-      vec3 nightSurfaceBase = mix(nightLandTerrain, deepNightOcean, oceanMask);
+      vec3 deepNightOcean = mix(vec3(0.012, 0.036, 0.095), dayTex.rgb * 0.22, 0.50);
+      vec3 nightLandBase = dayTex.rgb * 0.19;
+      vec3 nightLandCool = mix(nightLandBase, vec3(0.045, 0.068, 0.115), 0.36);
+      vec3 nightSurfaceBase = mix(nightLandCool, deepNightOcean, oceanMask);
 
-      // Subtle directional shading on the night side
-      float sphereDepth = 0.78 + 0.22 * max(0.0, dot(normal, viewDir));
+      // Subtle directional shading & inner Rayleigh atmospheric rim on the surface
+      float ndotv = max(0.0, dot(normal, viewDir));
+      float sphereDepth = 0.82 + 0.18 * ndotv;
       nightSurfaceBase *= sphereDepth;
 
       // Twilight terminator warm tint along dawn/dusk boundary
-      float terminator = 1.0 - clamp(abs(sunDot) / 0.16, 0.0, 1.0);
-      vec3 sunsetGlow = vec3(0.75, 0.38, 0.16) * terminator * 0.14;
+      float terminator = 1.0 - clamp(abs(sunDot) / 0.17, 0.0, 1.0);
+      vec3 sunsetGlow = vec3(0.75, 0.40, 0.18) * terminator * 0.14;
 
       // Combine Earth surface between living night terrain and sunlit day terrain
       vec3 baseSurface = mix(nightSurfaceBase, dayLit + sunsetGlow, dayWeight);
+
+      // Subtle inner planetary limb scattering (cyan-teal atmospheric depth)
+      float innerRim = pow(1.0 - ndotv, 3.2);
+      baseSurface += vec3(0.16, 0.46, 0.72) * innerRim * (0.30 + 0.35 * dayWeight);
 
       // Mode 1: Surface only (no city lights)
       if (uDebugMode == 1) {
@@ -169,9 +193,10 @@ const CloudSphereShader = {
     vec3 extractCityLight(vec2 uv) {
       vec3 n = texture2D(uNightMap, uv).rgb;
       float maxC = max(n.r, max(n.g, n.b));
-      float warmD = clamp((n.r - n.b * 0.65) * 2.5, 0.0, 1.0);
-      float mask = smoothstep(0.08, 0.35, maxC) * smoothstep(0.02, 0.28, warmD + maxC * 0.5);
-      return n * vec3(1.28, 1.05, 0.72) * mask;
+      float warm = max(0.0, (n.r * 0.55 + n.g * 0.45) - n.b * 0.78);
+      float mask = smoothstep(0.004, 0.045, warm + maxC * 0.22);
+      float boosted = pow(max(maxC, 0.0001), 0.72);
+      return vec3(1.22, 0.88, 0.52) * boosted * mask;
     }
 
     void main() {
@@ -185,11 +210,11 @@ const CloudSphereShader = {
 
       // Day vs night cloud illumination
       float dayWeight = smoothstep(-0.18, 0.25, sunDot);
-      vec3 dayCloudColor = vec3(0.95, 0.97, 1.0) * (0.65 + 0.35 * max(0.0, sunDot));
-      vec3 nightCloudColor = vec3(0.30, 0.40, 0.56);
+      vec3 dayCloudColor = vec3(0.95, 0.97, 1.0) * (0.68 + 0.32 * max(0.0, sunDot));
+      vec3 nightCloudColor = vec3(0.32, 0.44, 0.60);
       vec3 cloudColor = mix(nightCloudColor, dayCloudColor, dayWeight);
 
-      float opacity = alphaMask * mix(0.34, 0.62, dayWeight);
+      float opacity = alphaMask * mix(0.30, 0.58, dayWeight);
 
       // Physical cloud-light compositing:
       // Clouds over illuminated cities transmit & softly scatter warm golden light from below
@@ -247,12 +272,12 @@ const AtmosphereShellShader = {
       vec3 viewDir = normalize(-vPosition);
       vec3 sunDir = normalize(vSunDirView);
 
-      // Fresnel rim falloff: restrained, thin atmospheric edge around planetary silhouette
-      float fresnel = pow(clamp(1.0 - abs(dot(normal, viewDir)), 0.0, 1.0), 3.4);
-      float sunMod = 0.60 + 0.40 * smoothstep(-0.4, 0.5, dot(normal, sunDir));
+      // Fresnel rim falloff: restrained, soft blue-cyan & teal atmospheric edge around planetary silhouette
+      float fresnel = pow(clamp(1.0 - abs(dot(normal, viewDir)), 0.0, 1.0), 3.0);
+      float sunMod = 0.65 + 0.35 * smoothstep(-0.4, 0.5, dot(normal, sunDir));
 
-      vec3 atmoColor = vec3(0.28, 0.62, 0.96);
-      float alpha = fresnel * sunMod * 0.58;
+      vec3 atmoColor = mix(vec3(0.18, 0.58, 0.74), vec3(0.28, 0.66, 0.96), 0.65);
+      float alpha = fresnel * sunMod * 0.72;
 
       gl_FragColor = vec4(atmoColor, alpha);
     }
@@ -644,17 +669,17 @@ export function CinematicEarthNightGlobe({
     const intersectionObserver =
       typeof IntersectionObserver !== 'undefined'
         ? new IntersectionObserver(
-            (entries) => {
-              isInViewport = entries[0]?.isIntersecting ?? true;
-              if (isInViewport) {
-                scheduleFrame();
-              } else if (reqAnimRef.current !== null) {
-                cancelAnimationFrame(reqAnimRef.current);
-                reqAnimRef.current = null;
-              }
-            },
-            { threshold: 0.05 }
-          )
+          (entries) => {
+            isInViewport = entries[0]?.isIntersecting ?? true;
+            if (isInViewport) {
+              scheduleFrame();
+            } else if (reqAnimRef.current !== null) {
+              cancelAnimationFrame(reqAnimRef.current);
+              reqAnimRef.current = null;
+            }
+          },
+          { threshold: 0.05 }
+        )
         : null;
     intersectionObserver?.observe(container);
 
@@ -767,16 +792,23 @@ export function CinematicEarthNightGlobe({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
+      {/* Subtle Environmental Atmospheric Backlight behind Globe */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-full"
+        style={{
+          background:
+            'radial-gradient(circle at 50% 50%, rgba(36, 98, 118, 0.24) 0%, rgba(16, 52, 66, 0.13) 48%, rgba(8, 13, 18, 0) 74%)',
+        }}
+      />
+
       {/* 3D WebGL Canvas Layer */}
       <div
-        className="relative w-[92%] h-[92%] rounded-full overflow-hidden shadow-2xl cursor-grab active:cursor-grabbing"
+        className="relative w-[96%] h-[96%] rounded-full overflow-hidden cursor-grab active:cursor-grabbing"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        style={{
-          boxShadow: '0 0 40px rgba(0, 0, 0, 0.85)',
-        }}
       >
         <canvas ref={canvasRef} className={`w-full h-full block ${viewMode === 'night' ? 'block' : 'hidden'}`} />
 
@@ -854,8 +886,8 @@ export function CinematicEarthNightGlobe({
                         item.station.status === 'available'
                           ? aqiColor
                           : item.station.status === 'stale'
-                          ? '#f59e0b'
-                          : '#64748b',
+                            ? '#f59e0b'
+                            : '#64748b',
                     }}
                   />
                   <span className="text-[9px] font-bold font-mono text-[#F0EFE6]">

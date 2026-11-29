@@ -17,46 +17,64 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { useProfile } from '../profile/ProfileContext';
+import type { CpcbStationObservation } from '@/lib/types-cpcb';
 
 interface IndoorQualitySectionProps {
   airQuality: AirQualityData;
+  stationContext?: CpcbStationObservation | null;
   onAskAIWithPrompt: (question: string) => void;
 }
 
-export function IndoorQualitySection({ airQuality, onAskAIWithPrompt }: IndoorQualitySectionProps) {
+export function IndoorQualitySection({ airQuality, stationContext, onAskAIWithPrompt }: IndoorQualitySectionProps) {
   const { profile } = useProfile();
   const [filterType, setFilterType] = useState<string>('all');
+
+  const activeAqi = stationContext?.aqiValue ?? airQuality.aqi;
+  const forecastPoints = airQuality.forecastHourly ?? [];
+  const forecastSlotAqi = (startHour: number, endHour: number, fallbackFactor: number) => {
+    const matching = forecastPoints.filter((pt) => {
+      const hour = new Date(pt.timeIso).getHours();
+      return !Number.isNaN(hour) && hour >= startHour && hour < endHour;
+    });
+    const values = matching
+      .map((pt) => pt.cpcbAqi ?? pt.usAqi)
+      .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+    if (values.length > 0) {
+      return Math.round(values.reduce((sum, v) => sum + v, 0) / values.length);
+    }
+    return Math.min(Math.round(activeAqi * fallbackFactor), 500);
+  };
 
   const ventilationSchedule: IndoorVentilationWindow[] = [
     {
       timeSlot: '06:00 AM – 10:30 AM',
       suitability: 'avoid',
       reason: 'Nocturnal boundary layer inversion traps morning traffic soot and heating smoke at ground level.',
-      estimatedOutdoorAqi: Math.min(Math.round(airQuality.aqi * 1.15), 500),
+      estimatedOutdoorAqi: forecastSlotAqi(6, 11, 1.15),
     },
     {
       timeSlot: '11:00 AM – 01:00 PM',
       suitability: 'caution',
       reason: 'Atmospheric boundary layer begins expanding as sunlight warms the urban surface.',
-      estimatedOutdoorAqi: Math.round(airQuality.aqi * 0.95),
+      estimatedOutdoorAqi: forecastSlotAqi(11, 13, 0.95),
     },
     {
       timeSlot: '01:00 PM – 03:00 PM',
       suitability: 'recommended',
       reason: 'Optimal micro-flush window. Solar convective mixing reaches peak depth, diluting particulate concentrations.',
-      estimatedOutdoorAqi: Math.round(airQuality.aqi * 0.8),
+      estimatedOutdoorAqi: forecastSlotAqi(13, 15, 0.8),
     },
     {
       timeSlot: '03:30 PM – 06:00 PM',
       suitability: 'caution',
       reason: 'Surface cooling initiates evening thermal capping; particulate buildup begins.',
-      estimatedOutdoorAqi: airQuality.aqi,
+      estimatedOutdoorAqi: forecastSlotAqi(15, 18, 1.0),
     },
     {
       timeSlot: '06:30 PM – 11:00 PM',
       suitability: 'avoid',
       reason: 'Evening rush hour emissions trapped by descending cold air pool.',
-      estimatedOutdoorAqi: Math.min(Math.round(airQuality.aqi * 1.2), 500),
+      estimatedOutdoorAqi: forecastSlotAqi(18, 23, 1.2),
     },
   ];
 

@@ -33,6 +33,7 @@ export function ProfileSection() {
   const [selectedHouseholdId, setSelectedHouseholdId] = useState('');
   const [households, setHouseholds] = useState<Array<{ id: string; name: string; member_count: number }>>([]);
   const [pendingInvitations, setPendingInvitations] = useState<Array<{ id: string; household_name: string; status: string }>>([]);
+  const [householdMessage, setHouseholdMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
   useEffect(() => {
     setFormData(profile);
@@ -98,43 +99,75 @@ export function ProfileSection() {
 
   const handleCreateHousehold = async (event: React.FormEvent) => {
     event.preventDefault();
+    setHouseholdMessage(null);
     if (!householdName.trim()) return;
-    const response = await fetch('/api/households', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: householdName.trim() }),
-    });
-    if (response.ok) {
+    try {
+      const response = await fetch('/api/households', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: householdName.trim() }),
+      });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => null);
+        setHouseholdMessage({ type: 'error', text: errData?.error || 'Could not create household.' });
+        return;
+      }
       setHouseholdName('');
       const refresh = await fetch('/api/households');
       if (refresh.ok) setHouseholds((await refresh.json()).households);
+      setHouseholdMessage({ type: 'success', text: 'Household created.' });
+    } catch {
+      setHouseholdMessage({ type: 'error', text: 'Network error while creating household.' });
     }
   };
 
   const handleInviteHouseholdMember = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selectedHouseholdId || !householdInviteEmail.trim()) return;
-    await fetch('/api/households/invitations', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        householdId: selectedHouseholdId,
-        email: householdInviteEmail.trim(),
-      }),
-    });
-    setHouseholdInviteEmail('');
+    setHouseholdMessage(null);
+    if (!selectedHouseholdId || !householdInviteEmail.trim()) {
+      setHouseholdMessage({ type: 'error', text: 'Select a household and enter a member email.' });
+      return;
+    }
+    try {
+      const response = await fetch('/api/households/invitations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          householdId: selectedHouseholdId,
+          email: householdInviteEmail.trim(),
+        }),
+      });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => null);
+        setHouseholdMessage({ type: 'error', text: errData?.error || 'Could not send household invitation.' });
+        return;
+      }
+      setHouseholdInviteEmail('');
+      setHouseholdMessage({ type: 'success', text: 'Household invitation sent.' });
+    } catch {
+      setHouseholdMessage({ type: 'error', text: 'Network error while sending invitation.' });
+    }
   };
 
   const handleAcceptHouseholdInvitation = async (invitationId: string) => {
-    const response = await fetch('/api/households/invitations/accept', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ invitationId }),
-    });
-    if (response.ok) {
+    setHouseholdMessage(null);
+    try {
+      const response = await fetch('/api/households/invitations/accept', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invitationId }),
+      });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => null);
+        setHouseholdMessage({ type: 'error', text: errData?.error || 'Could not accept invitation.' });
+        return;
+      }
       setPendingInvitations((invitations) => invitations.filter((invitation) => invitation.id !== invitationId));
       const refresh = await fetch('/api/households');
       if (refresh.ok) setHouseholds((await refresh.json()).households);
+      setHouseholdMessage({ type: 'success', text: 'Joined household.' });
+    } catch {
+      setHouseholdMessage({ type: 'error', text: 'Network error while accepting invitation.' });
     }
   };
 
@@ -233,6 +266,14 @@ export function ProfileSection() {
                     </div>
                   ))}
                 </div>
+              )}
+              {householdMessage && (
+                <p
+                  role={householdMessage.type === 'error' ? 'alert' : 'status'}
+                  className={`mt-3 text-xs ${householdMessage.type === 'error' ? 'text-rose-300' : 'text-emerald-300'}`}
+                >
+                  {householdMessage.text}
+                </p>
               )}
             </div>
           </div>

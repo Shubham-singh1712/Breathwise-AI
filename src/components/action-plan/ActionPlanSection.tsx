@@ -17,19 +17,22 @@ import {
   Filter
 } from 'lucide-react';
 import { useProfile } from '../profile/ProfileContext';
+import type { CpcbStationObservation } from '@/lib/types-cpcb';
 
 interface ActionPlanSectionProps {
   airQuality: AirQualityData;
+  stationContext?: CpcbStationObservation | null;
   onAskAIWithPrompt: (question: string) => void;
 }
 
 const ACTION_COMPLETION_STORAGE_KEY = 'airindx_action_completion_v1';
 
-export function ActionPlanSection({ airQuality, onAskAIWithPrompt }: ActionPlanSectionProps) {
+export function ActionPlanSection({ airQuality, stationContext, onAskAIWithPrompt }: ActionPlanSectionProps) {
   const { profile, user } = useProfile();
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<'all' | 'morning' | 'daytime' | 'evening'>('all');
   const [selectedCategory, setSelectedCategory] = useState<'all' | 'commute' | 'routine' | 'outdoor' | 'household'>('all');
   const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Load saved completions from localStorage
   useEffect(() => {
@@ -61,36 +64,59 @@ export function ActionPlanSection({ airQuality, onAskAIWithPrompt }: ActionPlanS
     }
   }, [user]);
 
-  const toggleComplete = (id: string) => {
-    setCompletedIds((prev) => {
-      const next = new Set(prev);
-      const isCompleting = !next.has(id);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      if (user) {
-        if (isCompleting) {
-          void fetch('/api/actions', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: `routine-${id}`, actionType: 'routine', category: id, details: { title: id } }),
-          });
-        } else {
-          void fetch(`/api/actions?id=${encodeURIComponent(`routine-${id}`)}`, { method: 'DELETE' });
-        }
-      }
+  const toggleComplete = async (id: string) => {
+    setActionError(null);
+    const wasCompleted = completedIds.has(id);
+    const prevSnapshot = new Set(completedIds);
+    const next = new Set(completedIds);
+    if (wasCompleted) {
+      next.delete(id);
+    } else {
+      next.add(id);
+    }
+    setCompletedIds(next);
+
+    if (user) {
       try {
-        localStorage.setItem(ACTION_COMPLETION_STORAGE_KEY, JSON.stringify(Array.from(next)));
+        const res = wasCompleted
+          ? await fetch(`/api/actions?id=${encodeURIComponent(`routine-${id}`)}`, { method: 'DELETE' })
+          : await fetch('/api/actions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: `routine-${id}`, actionType: 'routine', category: id, details: { title: id } }),
+            });
+        if (!res.ok) {
+          setCompletedIds(prevSnapshot);
+          setActionError('Unable to save routine progress. Please try again.');
+          return;
+        }
       } catch {
-        // ignore
+        setCompletedIds(prevSnapshot);
+        setActionError('Network error while saving routine progress.');
+        return;
       }
-      return next;
-    });
+    }
+    try {
+      localStorage.setItem(ACTION_COMPLETION_STORAGE_KEY, JSON.stringify(Array.from(next)));
+    } catch {
+      // ignore
+    }
   };
 
-  const handleResetProgress = () => {
+  const handleResetProgress = async () => {
+    setActionError(null);
+    if (user) {
+      try {
+        const res = await fetch('/api/actions?actionType=routine', { method: 'DELETE' });
+        if (!res.ok) {
+          setActionError('Unable to reset saved routine progress.');
+          return;
+        }
+      } catch {
+        setActionError('Network error while resetting routine progress.');
+        return;
+      }
+    }
     setCompletedIds(new Set());
     try {
       localStorage.removeItem(ACTION_COMPLETION_STORAGE_KEY);
@@ -130,15 +156,31 @@ export function ActionPlanSection({ airQuality, onAskAIWithPrompt }: ActionPlanS
     };
   });
 
-  const filteredActions = actionsWithTime.filter((action) => {
-    if (selectedCategory !== 'all' && action.category !== selectedCategory) {
-      return false;
-    }
-    if (selectedTimeSlot !== 'all' && action.timeSlot !== selectedTimeSlot) {
-      return false;
-    }
-    return action.applicableSeverity.includes(airQuality.severity);
-  });
+  const hasVulnerable =
+    profile.householdContext.hasRespiratoryCondition ||
+    profile.householdContext.hasInfantsOrChildren ||
+    profile.householdContext.hasElderlyMembers;
+
+  const filteredActions = actionsWithTime
+    .filter((action) => {
+      if (selectedCategory !== 'all' && action.category !== selectedCategory) {
+        return false;
+      }
+      if (selectedTimeSlot !== 'all' && action.timeSlot !== selectedTimeSlot) {
+        return false;
+      }
+      return action.applicableSeverity.includes(airQuality.severity);
+    })
+    .sort((a, b) => {
+      const score = (item: typeof a) => {
+        let s = 0;
+        if (hasVulnerable && (item.category === 'household' || item.category === 'routine')) s += 3;
+        if (profile.commuteMethod === 'car_solo' && item.category === 'commute') s += 2;
+        if (profile.personalPreferences.hasHomeAirPurifier && item.category === 'household') s += 1;
+        return s;
+      };
+      return score(b) - score(a);
+    });
 
   const completedCount = filteredActions.filter((a) => completedIds.has(a.id)).length;
   const progressPercent = filteredActions.length > 0 ? Math.round((completedCount / filteredActions.length) * 100) : 0;
@@ -183,7 +225,10 @@ export function ActionPlanSection({ airQuality, onAskAIWithPrompt }: ActionPlanS
                 Daily Action & Protection Plan
               </h1>
               <p className="text-xs sm:text-sm text-slate-400">
-                Structured morning, daytime, and evening routines tailored for {airQuality.locationName} (AQI {airQuality.aqi}, {airQuality.severity}).
+                Structured morning, daytime, and evening routines tailored for{' '}
+                {stationContext ? `${stationContext.city} (${stationContext.stationName})` : airQuality.locationName}{' '}
+                (AQI {stationContext?.aqiValue ?? airQuality.aqi}, {stationContext?.aqiCategory ?? airQuality.severity})
+                {hasVulnerable ? ' · Prioritized for sensitive household members' : ''}.
               </p>
             </div>
           </div>
@@ -225,6 +270,11 @@ export function ActionPlanSection({ airQuality, onAskAIWithPrompt }: ActionPlanS
               style={{ width: `${progressPercent}%` }}
             />
           </div>
+          {actionError && (
+            <p role="alert" className="text-xs text-rose-300 pt-1">
+              {actionError}
+            </p>
+          )}
         </div>
 
         {/* Time-of-Day Filter Tabs */}
