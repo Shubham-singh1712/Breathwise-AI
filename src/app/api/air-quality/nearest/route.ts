@@ -6,11 +6,12 @@
  * India-only scope: lat 6°N–38°N, lng 68°E–98°E.
  */
 
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { NearestQuerySchema } from '@/lib/schemas-cpcb';
 import { cpcbProvider, stationMatchesLocation } from '@/lib/services/providers/CpcbDataGovInProvider';
 import { handleCpcbRouteError } from '@/lib/server/cpcbRouteError';
 import { envCache } from '@/lib/services/cache/EnvironmentalDataCache';
+import { secureJson } from '@/lib/server/security';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
   });
 
   if (!parseResult.success) {
-    return NextResponse.json(
+    return secureJson(
       { error: 'Invalid query parameters', details: parseResult.error.format() },
       { status: 400 }
     );
@@ -55,7 +56,7 @@ export async function GET(request: NextRequest) {
       ? result.data.filter((station) => !sameCity.some((match) => match.stationId === station.stationId))
       : [];
 
-    return NextResponse.json({
+    return secureJson({
       data: sameCity,
       alternatives: alternatives.map((station) => {
         const distanceKm = cpcbProvider.distanceBetween(lat, lng, station.latitude, station.longitude);

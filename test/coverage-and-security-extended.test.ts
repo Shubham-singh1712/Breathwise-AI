@@ -7,6 +7,7 @@ import {
   mapWmoWeatherCodeToCondition,
   WeatherProvider,
 } from '../src/lib/services/providers/WeatherProvider.ts';
+import { AirQualityProvider } from '../src/lib/services/providers/AirQualityProvider.ts';
 import { assessAirQualitySafety, normalizeSeverity } from '../src/lib/services/airQualitySafety.ts';
 import {
   evaluateInversionRisk,
@@ -212,5 +213,72 @@ describe('Weather Provider & Safety Classification Coverage', () => {
     });
     assert.equal(euCritical.category, 'Severe');
     assert.equal(euCritical.level, 'critical');
+  });
+});
+
+describe('AirQualityProvider Open-Meteo Observations & Error Paths', () => {
+  it('parses live Open-Meteo air-quality observations, converts CO, and preserves nulls', async () => {
+    const provider = new AirQualityProvider();
+    const fetchMock = mock.method(globalThis, 'fetch', async () =>
+      new Response(
+        JSON.stringify({
+          current: {
+            time: '2026-11-29T12:00:00Z',
+            us_aqi: 162,
+            european_aqi: 74,
+            pm2_5: 76.4,
+            pm10: null,
+            nitrogen_dioxide: 41.2,
+            ozone: 28.5,
+            sulphur_dioxide: null,
+            carbon_monoxide: 1450,
+          },
+          hourly: {
+            time: [
+              new Date(Date.now() + 3_600_000).toISOString(),
+              new Date(Date.now() + 7_200_000).toISOString(),
+            ],
+            pm2_5: [72.1, null],
+            pm10: [110, 105],
+            us_aqi: [158, 152],
+            european_aqi: [70, 68],
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+    try {
+      const result = await provider.fetchAirQuality(28.6139, 77.209);
+      assert.equal(result.current.usAqi, 162);
+      assert.equal(result.current.pm25, 76.4);
+      assert.equal(result.current.pm10, null);
+      assert.equal(result.current.so2, null);
+      assert.equal(result.current.co, 1.45);
+      assert.equal(result.forecasts.length, 2);
+      assert.equal(result.forecasts[1].pm25, null);
+    } finally {
+      fetchMock.mock.restore();
+    }
+  });
+
+  it('throws on upstream HTTP errors and malformed payloads', async () => {
+    const provider = new AirQualityProvider();
+    const errFetch = mock.method(globalThis, 'fetch', async () =>
+      new Response('Bad Gateway', { status: 502, statusText: 'Bad Gateway' })
+    );
+    try {
+      await assert.rejects(() => provider.fetchAirQuality(28.6, 77.2), /HTTP 502/);
+    } finally {
+      errFetch.mock.restore();
+    }
+
+    const badSchemaFetch = mock.method(globalThis, 'fetch', async () =>
+      new Response(JSON.stringify({ current: 'invalid' }), { status: 200 })
+    );
+    try {
+      await assert.rejects(() => provider.fetchAirQuality(28.6, 77.2), /Invalid response structure/);
+    } finally {
+      badSchemaFetch.mock.restore();
+    }
   });
 });

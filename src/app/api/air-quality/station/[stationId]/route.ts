@@ -8,11 +8,12 @@
  * Returns 404 if no matching station is found.
  */
 
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { StationIdSchema } from '@/lib/schemas-cpcb';
 import { cpcbProvider } from '@/lib/services/providers/CpcbDataGovInProvider';
 import { handleCpcbRouteError } from '@/lib/server/cpcbRouteError';
 import { envCache } from '@/lib/services/cache/EnvironmentalDataCache';
+import { secureJson } from '@/lib/server/security';
 
 export async function GET(
   request: NextRequest,
@@ -25,7 +26,7 @@ export async function GET(
   });
 
   if (!parseResult.success) {
-    return NextResponse.json(
+    return secureJson(
       { error: 'Invalid station ID', details: parseResult.error.format() },
       { status: 400 }
     );
@@ -43,7 +44,7 @@ export async function GET(
     );
 
     if (result.data === null) {
-      return NextResponse.json(
+      return secureJson(
         {
           error: 'Station not found',
           stationId,
@@ -53,7 +54,7 @@ export async function GET(
       );
     }
 
-    return NextResponse.json({
+    return secureJson({
       data: result.data,
       meta: {
         source: 'data.gov.in/CPCB',

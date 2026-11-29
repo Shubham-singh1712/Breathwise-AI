@@ -6,11 +6,12 @@
  * Returns all stations in that city, unsorted.
  */
 
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { CityQuerySchema } from '@/lib/schemas-cpcb';
 import { cpcbProvider } from '@/lib/services/providers/CpcbDataGovInProvider';
 import { handleCpcbRouteError } from '@/lib/server/cpcbRouteError';
 import { envCache } from '@/lib/services/cache/EnvironmentalDataCache';
+import { secureJson } from '@/lib/server/security';
 
 export async function GET(
   request: NextRequest,
@@ -25,7 +26,7 @@ export async function GET(
   });
 
   if (!parseResult.success) {
-    return NextResponse.json(
+    return secureJson(
       { error: 'Invalid city parameter', details: parseResult.error.format() },
       { status: 400 }
     );
@@ -45,7 +46,7 @@ export async function GET(
       2 * 60 * 60
     );
 
-    return NextResponse.json({
+    return secureJson({
       data: result.data,
       meta: {
         count: result.data.length,

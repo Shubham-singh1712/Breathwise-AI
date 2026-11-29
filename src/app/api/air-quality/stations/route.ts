@@ -6,11 +6,12 @@
  * AQI values are calculated using CPCB Methodology — not published CPCB values.
  */
 
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { StationsQuerySchema } from '@/lib/schemas-cpcb';
 import { cpcbProvider } from '@/lib/services/providers/CpcbDataGovInProvider';
 import { handleCpcbRouteError } from '@/lib/server/cpcbRouteError';
 import { envCache } from '@/lib/services/cache/EnvironmentalDataCache';
+import { secureJson } from '@/lib/server/security';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
   });
 
   if (!parseResult.success) {
-    return NextResponse.json(
+    return secureJson(
       { error: 'Invalid query parameters', details: parseResult.error.format() },
       { status: 400 }
     );
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
       2 * 60 * 60  // 2 hr SWR TTL
     );
 
-    return NextResponse.json({
+    return secureJson({
       data: result.data,
       meta: {
         count: result.data.length,

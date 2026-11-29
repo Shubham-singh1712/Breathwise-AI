@@ -1,9 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import database from '@/lib/server/database';
 import { getSessionUser } from '@/lib/server/auth';
-import { applySecurityHeaders, parseLimitedJson } from '@/lib/server/security';
+import { applySecurityHeaders, parseLimitedJson, secureJson } from '@/lib/server/security';
 
 const CreateSchema = z.object({
   name: z.string().trim().min(5).max(120),
@@ -23,7 +23,19 @@ export async function GET(request: NextRequest) {
     FROM community_initiatives ci
     JOIN users u ON u.id = ci.creator_user_id
     ORDER BY ci.created_at DESC
-  `).all() as Array<Record<string, any>>;
+  `).all() as Array<{
+    id: string;
+    name: string;
+    description: string;
+    location_area: string;
+    category: string;
+    date_time: string | null;
+    creator_user_id: number;
+    created_at: string;
+    organizer_name: string;
+    participant_count: number;
+    activity_count: number;
+  }>;
 
   const joinedIds = user
     ? new Set(
@@ -33,7 +45,7 @@ export async function GET(request: NextRequest) {
       )
     : new Set<string>();
 
-  return NextResponse.json({
+  return secureJson({
     initiatives: rows.map((row) => ({
       id: row.id,
       name: row.name,
@@ -55,7 +67,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const user = getSessionUser(request);
-  if (!user) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  if (!user) return secureJson({ error: 'Authentication required' }, { status: 401 });
 
   const parsed = await parseLimitedJson(request, CreateSchema);
   if (!parsed.ok) {
@@ -88,5 +100,5 @@ export async function POST(request: NextRequest) {
   });
   transaction();
 
-  return NextResponse.json({ initiativeId: id, success: true }, { status: 201 });
+  return secureJson({ initiativeId: id, success: true }, { status: 201 });
 }

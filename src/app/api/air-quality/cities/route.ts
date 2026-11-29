@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { cpcbProvider } from '@/lib/services/providers/CpcbDataGovInProvider';
 import { envCache } from '@/lib/services/cache/EnvironmentalDataCache';
+import { secureJson } from '@/lib/server/security';
 import type { CpcbStationObservation } from '@/lib/types-cpcb';
 
 const INDIA_CITY_TARGETS = [
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
     refresh: searchParams.get('refresh') || undefined,
   });
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid city query' }, { status: 400 });
+    return secureJson({ error: 'Invalid city query' }, { status: 400 });
   }
 
   const requestedNames = parsed.data.cities
@@ -79,7 +80,7 @@ export async function GET(request: NextRequest) {
     providerErrorMessage =
       error instanceof Error ? error.message : 'CPCB provider is currently unavailable.';
     console.error('[api/air-quality/cities] Provider failure:', providerErrorMessage);
-    return NextResponse.json(
+    return secureJson(
       {
         error: providerErrorMessage,
         data: targets.map((target) => ({
@@ -148,7 +149,7 @@ export async function GET(request: NextRequest) {
         ? 'partial'
         : 'degraded';
 
-  return NextResponse.json({
+  return secureJson({
     data: results,
     meta: {
       provider: 'data.gov.in/CPCB',

@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { airQualityService } from '@/lib/services/airQualityService';
 import { DEMO_CITIES } from '@/lib/mock-data';
 import { AQIScaleId, classifyByScale } from '@/lib/aqi-classification';
+import { secureJson } from '@/lib/server/security';
 
 const QuerySchema = z.object({
   lat: z.coerce.number().min(-90).max(90).optional(),
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
     });
 
     if (!parseResult.success) {
-      return NextResponse.json(
+      return secureJson(
         { error: 'Invalid query parameters', details: parseResult.error.format() },
         { status: 400 }
       );
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
       const activeClassification =
         demoData.scales?.[scale as AQIScaleId] || classifyByScale(scale as AQIScaleId, demoData.aqi, demoData.dominantPollutant);
 
-      return NextResponse.json({
+      return secureJson({
         data: {
           ...demoData,
           activeScale: scale,
@@ -61,11 +62,11 @@ export async function GET(request: NextRequest) {
       forceFresh: refresh,
     });
 
-    return NextResponse.json({
+    return secureJson({
       data: airQualityData,
     });
   } catch {
-    return NextResponse.json(
+    return secureJson(
       { error: 'Failed to retrieve environmental telemetry' },
       { status: 500 }
     );
