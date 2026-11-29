@@ -72,6 +72,9 @@ export function ImpactSection({ onAskAIWithPrompt, onSimulationChange }: ImpactS
         .then((response) => response.ok ? response.json() : null)
         .then((data) => {
           if (data?.actions) setActions(data.actions);
+        })
+        .catch(() => {
+          setActionError('Unable to load saved environmental action records.');
         });
       return;
     }

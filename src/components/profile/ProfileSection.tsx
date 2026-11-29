@@ -49,6 +49,9 @@ export function ProfileSection() {
       .then((response) => response.ok ? response.json() : null)
       .then((data) => {
         if (data?.households) setHouseholds(data.households);
+      })
+      .catch(() => {
+        setHouseholdMessage({ type: 'error', text: 'Unable to load households right now.' });
       });
     void fetch('/api/households/invitations')
       .then((response) => response.ok ? response.json() : null)
@@ -56,6 +59,9 @@ export function ProfileSection() {
         if (data?.invitations) {
           setPendingInvitations(data.invitations.filter((invitation: { status: string }) => invitation.status === 'pending'));
         }
+      })
+      .catch(() => {
+        setHouseholdMessage({ type: 'error', text: 'Unable to load household invitations right now.' });
       });
   }, [user]);
 

@@ -48,6 +48,9 @@ export function ActionPlanSection({ airQuality, stationContext, onAskAIWithPromp
                 .map((action) => action.category)
             ));
           }
+        })
+        .catch(() => {
+          setActionError('Unable to load saved routine progress.');
         });
       return;
     }
